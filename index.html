@@ -147,9 +147,10 @@
   #settingsBox .group .row{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
   #settingsInfo{ font-size:13px; color:var(--plum-soft); white-space:pre-wrap; }
   #gearBtn{
-    position:fixed; top:max(14px, env(safe-area-inset-top)); right:16px; z-index:50;
-    width:46px; height:46px; border-radius:50%; border:1px solid var(--line); background:rgba(255,255,255,.7);
-    font-size:22px; line-height:1; display:flex; align-items:center; justify-content:center; opacity:.55;
+    position:fixed; top:max(22px, calc(env(safe-area-inset-top) + 12px)); right:22px; z-index:60;
+    width:60px; height:60px; border-radius:50%; border:1px solid rgba(90,61,34,.25); background:#fff;
+    font-size:28px; line-height:1; display:flex; align-items:center; justify-content:center; opacity:.75;
+    box-shadow:0 4px 14px rgba(168,118,62,.18); touch-action:manipulation; cursor:pointer; padding:0;
   }
   #gearBtn:active{ opacity:1; }
   #fullSettings{ position:fixed; inset:0; z-index:400; background:var(--ivory); display:none; flex-direction:column; }
@@ -311,6 +312,16 @@
 
 <div class="toast" id="toast"></div>
 
+<script>
+  // Show script errors on screen (a tablet has no console to look at).
+  window.addEventListener("error", function (e) {
+    var t = document.getElementById("toast");
+    if (!t) return;
+    t.textContent = "⚠️ " + (e.message || "Script error") + (e.filename ? " (" + e.filename.split("/").pop().split("?")[0] + ":" + e.lineno + ")" : "");
+    t.classList.add("show");
+    setTimeout(function () { t.classList.remove("show"); }, 12000);
+  });
+</script>
 <script src="assets/settings-core.js"></script>
 <script src="assets/printer.js"></script>
 <script src="assets/upload-queue.js"></script>

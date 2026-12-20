@@ -658,7 +658,17 @@
   });
   ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => title.addEventListener(ev, () => clearTimeout(pressTimer)));
   title.addEventListener("contextmenu", (e) => e.preventDefault());
-  $("gearBtn").addEventListener("click", () => $("settings").classList.add("active"));
+  // pointerup as well as click: some Android tablets in full-screen mode
+  // swallow the first "click" near the top edge of the screen.
+  let gearOpenedAt = 0;
+  const openHostPanel = (e) => {
+    if (e) e.preventDefault();
+    if (Date.now() - gearOpenedAt < 600) return;
+    gearOpenedAt = Date.now();
+    $("settings").classList.add("active");
+  };
+  $("gearBtn").addEventListener("pointerup", openHostPanel);
+  $("gearBtn").addEventListener("click", openHostPanel);
 
   // Full settings editor = settings.html?kiosk=1 in an overlay. In kiosk
   // mode that page keeps the admin login in memory only, so closing the

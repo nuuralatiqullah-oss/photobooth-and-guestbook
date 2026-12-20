@@ -23,6 +23,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      # Cache-busting: add ?v=<commit> to every script/stylesheet link so
+      # the tablet always loads the newest files after a deploy, instead
+      # of mixing a new page with old cached scripts.
+      - name: Version asset links
+        run: |
+          V="${GITHUB_SHA::7}"
+          sed -i -E "s#(src|href)=\"(assets/[^\"?]+\.(js|css))\"#\1=\"\2?v=$V\"#g" *.html
+          sed -i -E "s#(href)=\"(manifest\.json)\"#\1=\"\2?v=$V\"#g" *.html
+          grep -ho 'assets/[a-z-]*\.\(js\|css\)?v=[0-9a-f]*' *.html | sort -u
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .
