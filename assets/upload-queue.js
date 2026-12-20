@@ -87,7 +87,7 @@
 
   async function uploadOne(item) {
     // 1) the file
-    const { error: upErr } = await supabase.storage.from(bucket).upload(item.path, item.blob, {
+    const { error: upErr } = await supabase.storage.from(item.bucket || bucket).upload(item.path, item.blob, {
       contentType: item.mime,
       upsert: false,
       cacheControl: "3600",
@@ -106,7 +106,10 @@
     running = true;
     emit();
     try {
-      const items = (await getAll()).sort((a, b) => a.queuedAt - b.queuedAt);
+      // Photos first: they're small, and a guest may be waiting to
+      // download theirs via the QR code. Then oldest first.
+      const rank = (i) => (i.kind === "photo" ? 0 : 1);
+      const items = (await getAll()).sort((a, b) => rank(a) - rank(b) || a.queuedAt - b.queuedAt);
       for (const item of items) {
         if (!navigator.onLine) break;
         try {
@@ -141,7 +144,7 @@
       processQueue();
     },
 
-    // item: { id, kind: "photo"|"video", blob, mime, path, table, row }
+    // item: { id, kind: "photo"|"video", blob, mime, path, table, row, bucket? }
     async add(item) {
       item.queuedAt = Date.now();
       item.attempts = 0;

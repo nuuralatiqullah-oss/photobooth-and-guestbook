@@ -135,6 +135,20 @@
   .bigEmoji{ font-size:clamp(70px, 12vw, 120px); line-height:1; margin-bottom:10px; }
   #doneCountdown{ margin-top:18px; color:var(--plum-soft); font-size:14px; }
 
+  /* ---------- QR download ---------- */
+  .withQr{ display:flex; align-items:center; justify-content:center; gap:clamp(24px, 5vw, 70px); width:100%; }
+  .mainCol{ display:flex; flex-direction:column; align-items:center; min-width:0; }
+  @media (orientation:portrait){ .withQr{ flex-direction:column; gap:18px; } }
+  .qrBox{
+    background:#fff; border-radius:24px; padding:20px 22px 18px; text-align:center; flex-shrink:0;
+    box-shadow:0 14px 36px rgba(168,118,62,.2); border:2px solid rgba(184,137,74,.3); max-width:340px;
+  }
+  .qrBox[hidden]{ display:none; }
+  .qrImg{ width:clamp(170px, 24vw, 280px); height:auto; image-rendering:pixelated; display:block; margin:0 auto 10px; }
+  .qrTitle{ font-size:clamp(17px, 2.2vw, 22px); font-weight:700; }
+  .qrSub{ font-size:13.5px; color:var(--plum-soft); margin-top:4px; }
+  @media (orientation:portrait){ .qrImg{ width:min(46vw, 240px); } #busyPreview{ max-height:28vh; } }
+
   /* ---------- hidden settings ---------- */
   #settings{
     position:fixed; inset:0; z-index:300; background:rgba(58,40,24,.55); display:none; align-items:center; justify-content:center; padding:20px;
@@ -245,21 +259,39 @@
 
 <!-- BUSY (printing) -->
 <section class="screen" id="busyScreen">
-  <img id="busyPreview" alt="" />
-  <div class="spinner" id="busySpinner"></div>
-  <h2 id="busyTitle"></h2>
-  <p class="sub" id="busySub"></p>
-  <div id="busyError"></div>
-  <div class="rowBtns" id="busyBtns"></div>
+  <div class="withQr">
+    <div class="mainCol">
+      <img id="busyPreview" alt="" />
+      <div class="spinner" id="busySpinner"></div>
+      <h2 id="busyTitle"></h2>
+      <p class="sub" id="busySub"></p>
+      <div id="busyError"></div>
+      <div class="rowBtns" id="busyBtns"></div>
+    </div>
+    <div class="qrBox" hidden>
+      <img class="qrImg" alt="QR code" />
+      <div class="qrTitle" data-i18n="qr.scan" data-pre="📲 "></div>
+      <div class="qrSub" data-i18n="qr.sub"></div>
+    </div>
+  </div>
 </section>
 
 <!-- DONE -->
 <section class="screen" id="doneScreen">
-  <div class="bigEmoji" id="doneEmoji">🤍</div>
-  <h2 id="doneTitle"></h2>
-  <p class="sub" id="doneSub"></p>
-  <button class="btn primary big" data-home data-i18n="done"></button>
-  <div id="doneCountdown"></div>
+  <div class="withQr">
+    <div class="mainCol">
+      <div class="bigEmoji" id="doneEmoji">🤍</div>
+      <h2 id="doneTitle"></h2>
+      <p class="sub" id="doneSub"></p>
+      <button class="btn primary big" data-home data-i18n="done"></button>
+      <div id="doneCountdown"></div>
+    </div>
+    <div class="qrBox" hidden>
+      <img class="qrImg" alt="QR code" />
+      <div class="qrTitle" data-i18n="qr.scan" data-pre="📲 "></div>
+      <div class="qrSub" data-i18n="qr.sub"></div>
+    </div>
+  </div>
 </section>
 
 <!-- HIDDEN SETTINGS (long-press the title on the home screen) -->
@@ -322,6 +354,7 @@
     setTimeout(function () { t.classList.remove("show"); }, 12000);
   });
 </script>
+<script src="assets/vendor/qrcode.js"></script>
 <script src="assets/settings-core.js"></script>
 <script src="assets/printer.js"></script>
 <script src="assets/upload-queue.js"></script>

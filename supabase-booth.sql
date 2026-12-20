@@ -15,6 +15,7 @@
 --   * table public.booth_photos
 --   * table public.booth_videos
 --   * table public.booth_settings  (Settings page)
+--   * storage bucket  "booth-share"   (PUBLIC, photo strips for QR download)
 --
 -- Who can do what:
 --   * The booth tablet (anonymous, not signed in) can only UPLOAD.
@@ -158,3 +159,38 @@ drop policy if exists "admin can insert booth settings" on public.booth_settings
 create policy "admin can insert booth settings"
   on public.booth_settings for insert to authenticated
   with check (true);
+
+
+-- 6. QR download of photo strips --------------------------------
+-- Photo strips go into a PUBLIC bucket so a guest's phone can open
+-- the QR link without logging in. Each file name contains a random
+-- 36-character id, so a link can't be guessed, and anon can't list
+-- the bucket. Only JPEGs up to 5 MB are accepted, so it can't be
+-- abused to host other files. Videos stay in the private bucket.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('booth-share', 'booth-share', true, 5242880, array['image/jpeg'])
+on conflict (id) do update
+  set public = true, file_size_limit = 5242880, allowed_mime_types = array['image/jpeg'];
+
+-- which bucket each photo strip lives in (older rows: booth-media)
+alter table public.booth_photos add column if not exists bucket text not null default 'booth-media';
+
+drop policy if exists "booth can upload shared photos" on storage.objects;
+create policy "booth can upload shared photos"
+  on storage.objects for insert to anon
+  with check (bucket_id = 'booth-share');
+
+drop policy if exists "booth can view just-uploaded shared photos" on storage.objects;
+create policy "booth can view just-uploaded shared photos"
+  on storage.objects for select to anon
+  using (bucket_id = 'booth-share' and created_at > now() - interval '30 seconds');
+
+drop policy if exists "admin can read shared photos" on storage.objects;
+create policy "admin can read shared photos"
+  on storage.objects for select to authenticated
+  using (bucket_id = 'booth-share');
+
+drop policy if exists "admin can delete shared photos" on storage.objects;
+create policy "admin can delete shared photos"
+  on storage.objects for delete to authenticated
+  using (bucket_id = 'booth-share');

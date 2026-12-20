@@ -10,6 +10,7 @@
   const BUCKET = cfg.BOOTH_BUCKET || "booth-media";
   const SAVE_WIDTH = 1200; // px width of the colour strip saved to Supabase
   const SETTINGS_REFRESH_MS = 60 * 1000;
+  const SHARE_BUCKET = cfg.SHARE_BUCKET || "booth-share";
 
   const { Printer, preparePrint } = window.BoothPrinter;
   const Strip = window.BoothStrip;
@@ -145,6 +146,7 @@
     clearReviewVideo();
     shots = [];
     recorded = null;
+    setQr(null);
     show("homeScreen");
     if (pendingSettings) { applySettings(pendingSettings); pendingSettings = null; }
   }
@@ -341,10 +343,14 @@
       const id = uuid();
       const now = new Date();
       const path = `photos/${dayFolder(now)}/${id}.jpg`;
+      // With QR download on, the strip goes to the public share bucket
+      // (random, unguessable file name) so the guest's phone can open it.
+      const bucket = S.photo_qr ? SHARE_BUCKET : BUCKET;
       await Queue.add({
-        id, kind: "photo", blob, mime: "image/jpeg", path, table: "booth_photos",
-        row: { id, storage_path: path, photo_count: shots.length, captured_at: now.toISOString() },
+        id, kind: "photo", blob, mime: "image/jpeg", path, bucket, table: "booth_photos",
+        row: { id, storage_path: path, bucket, photo_count: shots.length, captured_at: now.toISOString() },
       });
+      setQr(S.photo_qr ? downloadUrl(path) : null);
 
       // 2) Print.
       lastStrip = Strip.compose(shots, { ...opts, width: S.print_width_dots, forPrint: true });
@@ -380,14 +386,35 @@
 
   function showPrintError(e) {
     busy = false;
+    const qr = !!qrUrl;
+    const noPrinter = e && e.message === t("print.noprinter");
     setBusy({
-      title: t("print.err.h"),
-      sub: t("print.err.s"),
-      error: e.message || String(e),
+      title: qr && noPrinter ? t("print.noprinter.qr") : t("print.err.h"),
+      sub: qr ? t("print.err.qr") : t("print.err.s"),
+      error: qr && noPrinter ? "" : e.message || String(e),
       buttons: lastStrip
         ? [{ label: "↻ " + t("try.again"), primary: true, fn: () => printStrip(++runId) }, { label: t("done"), fn: goHome }]
         : [{ label: t("done"), primary: true, fn: goHome }],
     });
+  }
+
+  // ---------------------------------------------------------------
+  // QR download
+  // ---------------------------------------------------------------
+  let qrUrl = null;
+  function downloadUrl(path) {
+    return new URL("photo.html?p=" + encodeURIComponent(path), location.href).href;
+  }
+  function setQr(url) {
+    qrUrl = url;
+    document.querySelectorAll(".qrBox").forEach((b) => { b.hidden = true; });
+    if (!url || typeof window.qrcode !== "function") { qrUrl = null; return; }
+    const qr = window.qrcode(0, "M"); // auto size, medium error correction
+    qr.addData(url);
+    qr.make();
+    const src = qr.createDataURL(8, 2);
+    document.querySelectorAll(".qrImg").forEach((img) => { img.src = src; });
+    $("busyScreen").querySelector(".qrBox").hidden = false;
   }
 
   function setBusy({ title, sub, spinner, error, buttons }) {
@@ -578,11 +605,13 @@
   let doneTimer = null;
   function showDone({ emoji, title, sub }) {
     stopCamera();
+    $("doneScreen").querySelector(".qrBox").hidden = !qrUrl;
     $("doneEmoji").textContent = emoji;
     $("doneTitle").textContent = title;
     $("doneSub").textContent = sub;
     show("doneScreen");
-    let left = S.done_seconds;
+    // keep the QR up long enough to scan
+    let left = qrUrl ? Math.max(S.done_seconds, S.qr_seconds) : S.done_seconds;
     clearInterval(doneTimer);
     const myRun = runId;
     const tick = () => {
@@ -603,7 +632,8 @@
   setInterval(() => {
     if (current === "homeScreen" || current === "doneScreen" || busy || recorder) return;
     if ($("settings").classList.contains("active") || $("fullSettings").classList.contains("active")) return;
-    if (Date.now() - lastTouch > S.idle_seconds * 1000) goHome();
+    const limit = current === "busyScreen" && qrUrl ? Math.max(S.idle_seconds, S.qr_seconds) : S.idle_seconds;
+    if (Date.now() - lastTouch > limit * 1000) goHome();
   }, 5000);
 
   // ---------------------------------------------------------------

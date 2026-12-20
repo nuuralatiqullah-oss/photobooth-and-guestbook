@@ -98,7 +98,9 @@
   // data
   // ---------------------------------------------------------------
   let photos = [], videos = [];
-  const urls = new Map(); // storage_path -> signed url
+  const urls = new Map(); // "bucket/path" -> signed url
+  const bucketOf = (row) => row.bucket || BUCKET;
+  const keyOf = (row) => bucketOf(row) + "/" + row.storage_path;
 
   async function selectAll(table) {
     let rows = [];
@@ -111,13 +113,20 @@
     }
   }
 
-  async function signUrls(paths) {
-    const need = paths.filter((p) => !urls.has(p));
-    for (let i = 0; i < need.length; i += 200) {
-      const batch = need.slice(i, i + 200);
-      const { data, error } = await supabase.storage.from(BUCKET).createSignedUrls(batch, SIGNED_URL_TTL);
-      if (error) throw error;
-      (data || []).forEach((d) => { if (d.signedUrl) urls.set(d.path, d.signedUrl); });
+  async function signUrls(rows) {
+    const byBucket = new Map();
+    rows.filter((r) => !urls.has(keyOf(r))).forEach((r) => {
+      const b = bucketOf(r);
+      if (!byBucket.has(b)) byBucket.set(b, []);
+      byBucket.get(b).push(r.storage_path);
+    });
+    for (const [bucket, need] of byBucket) {
+      for (let i = 0; i < need.length; i += 200) {
+        const batch = need.slice(i, i + 200);
+        const { data, error } = await supabase.storage.from(bucket).createSignedUrls(batch, SIGNED_URL_TTL);
+        if (error) throw error;
+        (data || []).forEach((d) => { if (d.signedUrl) urls.set(bucket + "/" + d.path, d.signedUrl); });
+      }
     }
   }
 
@@ -125,7 +134,7 @@
     $("refreshBtn").disabled = true;
     try {
       [photos, videos] = await Promise.all([selectAll("booth_photos"), selectAll("booth_videos")]);
-      await signUrls([...photos, ...videos].map((r) => r.storage_path));
+      await signUrls([...photos, ...videos]);
       render();
     } catch (e) {
       console.error(e);
@@ -157,13 +166,13 @@
       const el = document.createElement("div");
       el.className = "card item";
       el.innerHTML = `
-        <div class="media"><img loading="lazy" alt="" src="${escapeHtml(urls.get(p.storage_path) || "")}" /></div>
+        <div class="media"><img loading="lazy" alt="" src="${escapeHtml(urls.get(keyOf(p)) || "")}" /></div>
         <div class="info"><b>${p.photo_count} photo${p.photo_count > 1 ? "s" : ""}</b><div class="muted">${escapeHtml(fmtTime(p.captured_at))}</div></div>
         <div class="actions">
           <button class="btn primary" data-dl>⬇️ Download</button>
           <button class="btn" data-del>🗑️</button>
         </div>`;
-      el.querySelector("img").addEventListener("click", () => openLightbox(urls.get(p.storage_path)));
+      el.querySelector("img").addEventListener("click", () => openLightbox(urls.get(keyOf(p))));
       el.querySelector("[data-dl]").addEventListener("click", () => downloadOne(p, "photo").catch(dlFailed));
       el.querySelector("[data-del]").addEventListener("click", () => deleteOne(p, "booth_photos"));
       pg.appendChild(el);
@@ -177,7 +186,7 @@
       el.className = "card item";
       const dur = v.duration_seconds ? `${Math.round(v.duration_seconds)}s · ` : "";
       el.innerHTML = `
-        <div class="media"><video controls playsinline preload="metadata" src="${escapeHtml(urls.get(v.storage_path) || "")}"></video></div>
+        <div class="media"><video controls playsinline preload="metadata" src="${escapeHtml(urls.get(keyOf(v)) || "")}"></video></div>
         <div class="info"><b>${escapeHtml(v.guest_name || "Ucapan video")}</b>
           <div class="muted">${escapeHtml(fmtTime(v.captured_at))} · ${dur}${fmtBytes(v.size_bytes)}</div></div>
         <div class="actions">
@@ -212,7 +221,7 @@
   function dlFailed(e) { toast("Download failed: " + (e.message || e), 6000); }
 
   async function downloadOne(row, kind) {
-    const { data, error } = await supabase.storage.from(BUCKET).download(row.storage_path);
+    const { data, error } = await supabase.storage.from(bucketOf(row)).download(row.storage_path);
     if (error) throw error;
     const a = document.createElement("a");
     const url = URL.createObjectURL(data);
@@ -254,7 +263,7 @@
   async function deleteOne(row, table) {
     if (!confirm("Delete this permanently? This can't be undone.")) return;
     try {
-      const { error: sErr } = await supabase.storage.from(BUCKET).remove([row.storage_path]);
+      const { error: sErr } = await supabase.storage.from(bucketOf(row)).remove([row.storage_path]);
       if (sErr) throw sErr;
       const { error: tErr } = await supabase.from(table).delete().eq("id", row.id);
       if (tErr) throw tErr;

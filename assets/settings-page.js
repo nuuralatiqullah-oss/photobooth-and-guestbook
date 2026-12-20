@@ -110,7 +110,7 @@
     return BS.sanitize(s);
   }
 
-  const UNITS = { idle_seconds: "s", done_seconds: "s", photo_countdown: "s", shot_delay: "s", video_max_seconds: "s", video_countdown: "s", print_feed_lines: " lines" };
+  const UNITS = { qr_seconds: "s", idle_seconds: "s", done_seconds: "s", photo_countdown: "s", shot_delay: "s", video_max_seconds: "s", video_countdown: "s", print_feed_lines: " lines" };
   function updateOutputs() {
     document.querySelectorAll("[data-out]").forEach((b) => {
       const el = form.elements[b.dataset.out];
@@ -139,6 +139,7 @@
     $("eventNote").textContent = ev
       ? `Using disposable-camera captions: ${ev}`
       : "The disposable-camera Event Settings have no caption lines yet — set them there, or choose Custom text.";
+    form.elements.qr_seconds.disabled = !s.photo_qr;
     form.elements.strip_date_custom.style.display = s.strip_date_mode === "custom" ? "" : "none";
 
     // storage estimate
@@ -157,7 +158,7 @@
     });
 
     const dirty = isDirty();
-    $("dirtyNote").textContent = dirty ? "● Unsaved changes" : "All changes saved";
+    $("dirtyNote").textContent = dirty ? "● Unsaved changes" : "✓ All changes saved";
     $("dirtyNote").classList.toggle("dirty", dirty);
     $("saveBtn").disabled = !dirty;
     $("undoBtn").disabled = !dirty;
@@ -249,6 +250,11 @@
     }
   });
   $("undoBtn").addEventListener("click", () => { writeForm(saved); refreshUi(); });
+
+  // phone: preview opens as a pop-up
+  $("previewBtn").addEventListener("click", () => { $("previewCol").classList.add("open"); schedulePreview(); });
+  $("closePreviewBtn").addEventListener("click", () => $("previewCol").classList.remove("open"));
+  $("previewCol").addEventListener("click", (e) => { if (e.target.id === "previewCol") $("previewCol").classList.remove("open"); });
   $("resetBtn").addEventListener("click", () => {
     if (!confirm("Reset every setting to its default? (Nothing is saved until you press Save.)")) return;
     writeForm(BS.sanitize({}));

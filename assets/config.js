@@ -49,3 +49,7 @@ window.PRINT_ROTATION_DEGREES = 0;  // 0 | 90 | 180 | 270 if a print comes out r
 
 // Seconds of no touches on any screen before the booth returns home.
 window.IDLE_RESET_SECONDS = 60;
+
+// Public bucket for photo strips that guests download via QR code
+// (created by supabase-booth.sql).
+window.SHARE_BUCKET = "booth-share";

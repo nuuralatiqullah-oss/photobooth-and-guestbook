@@ -6,6 +6,7 @@ A wedding kiosk for one tablet with two choices:
 |---|---|---|
 | What the guest does | Picks 1–4 photos → countdown → preview → **Print** | Taps Video → records up to **30 s** → preview → **Save** |
 | Printed? | Yes, a photobooth strip on the receipt printer | No |
+| Download? | Yes: a **QR code** appears after Print (even if the printer isn't connected) | No |
 | Saved to | Supabase `booth-media/photos/` + `booth_photos` table | Supabase `booth-media/videos/` + `booth_videos` table |
 | Who can see it | Admin only (`admin.html`) | Admin only (`admin.html`) |
 
@@ -18,6 +19,7 @@ that app changes; this repo only adds two new tables and one new storage bucket.
 |---|---|
 | `index.html` | The booth, full-screen on the tablet |
 | `admin.html` | You: view, play, download and delete photo strips & videos |
+| `photo.html` | Guests: opens from the QR code, shows their strip with Download / Save to Photos |
 | `settings.html` | You: language, photo strip design, video length, printer options (admin → ⚙️ Settings) |
 
 ## How saving works (save on the tablet first, then upload)
@@ -37,6 +39,21 @@ that app changes; this repo only adds two new tables and one new storage bucket.
 > After the event, keep the booth page open on Wi‑Fi until it says all uploaded.
 
 A photo is saved **before** printing, so a printer jam never loses a photo.
+
+### QR download
+After a guest taps **Print**, a QR code appears next to the printing message
+and stays on the thank-you screen (30 s by default). It also appears when the
+printer isn't connected, so guests can always get their strip. Scanning it opens
+`photo.html`, which shows the strip with **Download** and, on phones that
+support it, **Save to Photos**. If the strip is still uploading, the page waits
+and updates by itself. Photos upload before videos, so this is usually just a
+few seconds.
+
+Strips for QR download live in the **public** `booth-share` bucket. Every file
+name contains a random 36-character id, so a link can't be guessed and the bucket
+can't be listed; only the person holding the QR link can open that strip. Turn
+QR download off on the Settings page to keep strips private (they then go to
+the private `booth-media` bucket). Videos are always private.
 
 ---
 
@@ -71,8 +88,8 @@ home screen; it never interrupts a guest), and remembers them offline.
 The page shows a live preview of the strip, both the saved colour version and
 the printed black & white version.
 
-> If you ran `supabase-booth.sql` before the Settings page existed, **run it
-> again**. It's safe to re-run and adds the `booth_settings` table.
+> If you ran `supabase-booth.sql` before, **run it again** whenever this repo
+> adds something to it (Settings page, QR download). It's safe to re-run.
 
 ### 4. Set up the tablet
 1. Open `…/photobooth-and-guestbook/index.html` in **Chrome** (not an in‑app
@@ -127,6 +144,7 @@ Once you save on the Settings page, those saved values win.
 ```
 index.html             booth (home, photobooth, video guestbook)
 admin.html             admin gallery
+photo.html             guest download page (QR code)
 supabase-booth.sql     run once in Supabase
 manifest.json          full-screen "Add to Home screen"
 assets/config.js       Supabase keys + settings
@@ -137,6 +155,7 @@ assets/booth.js        booth screens & flow
 assets/strip.js        photo strip layout (colour + print versions)
 assets/printer.js      WebUSB + ESC/POS printing and dithering
 assets/upload-queue.js save-on-tablet-then-upload queue
+assets/vendor/qrcode.js  QR code generator (Kazuhiko Arase, MIT licence)
 assets/admin.js        admin gallery logic
 assets/theme.css       shared cream & gold theme
 ```

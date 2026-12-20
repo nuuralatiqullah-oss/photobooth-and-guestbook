@@ -40,6 +40,8 @@
     mirror: cfg.MIRROR_CAMERA !== false,
     photo_preview: true,            // show Retake/Print screen before printing
     print_copies: 1,
+    photo_qr: true,                 // QR code so guests can download their strip
+    qr_seconds: 30,                 // how long the QR stays on screen
 
     // video
     video_max_seconds: Number(cfg.VIDEO_MAX_SECONDS) || 30,
@@ -118,6 +120,10 @@
     "print.err.s":     { ms: "Jangan risau — gambar anda dah disimpan.", en: "Don't worry — your photo is saved." },
     "print.noprinter": { ms: "Printer belum disambung. Minta tuan rumah sambungkan printer.", en: "The printer isn't connected. Please ask the host." },
     "try.again":       { ms: "Cuba lagi", en: "Try again" },
+    "qr.scan":         { ms: "Imbas untuk muat turun", en: "Scan to download" },
+    "qr.sub":          { ms: "Simpan strip anda dalam telefon 📱", en: "Save your strip to your phone 📱", both: "Save your strip to your phone 📱" },
+    "print.err.qr":    { ms: "Jangan risau — imbas kod QR untuk muat turun gambar anda.", en: "Don't worry — scan the QR code to download your photo." },
+    "print.noprinter.qr": { ms: "Printer tak bersambung", en: "The printer isn't connected", both: "Printer tak bersambung · Printer not connected" },
     "done":            { ms: "Selesai", en: "Done" },
 
     "video.done.h":    { ms: "Terima kasih!", en: "Thank you!", both: "Terima kasih!" },
@@ -160,6 +166,8 @@
     out.photo_countdown = clamp(out.photo_countdown, 1, 10, 3);
     out.shot_delay = clamp(out.shot_delay, 0.5, 5, 1.3);
     out.print_copies = Math.round(clamp(out.print_copies, 1, 5, 1));
+    out.qr_seconds = Math.round(clamp(out.qr_seconds, 10, 180, 30));
+    out.photo_qr = out.photo_qr !== false;
     out.video_max_seconds = Math.round(clamp(out.video_max_seconds, 5, 60, 30));
     out.video_countdown = Math.round(clamp(out.video_countdown, 0, 10, 3));
     out.idle_seconds = Math.round(clamp(out.idle_seconds, 20, 600, 60));
