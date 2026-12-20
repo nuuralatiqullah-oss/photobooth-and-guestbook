@@ -780,6 +780,65 @@
   });
 
   $("uploadNowBtn").addEventListener("click", () => { Queue.flush(); toast("Uploading…"); });
+
+  // Step-by-step check of the Supabase setup, so problems on the day
+  // can be told apart: no internet vs. SQL not run vs. upload blocked.
+  $("checkBtn").addEventListener("click", async () => {
+    const out = $("checkResult");
+    const lines = [];
+    const show = () => { out.textContent = lines.join("\n"); };
+    const base = cfg.SUPABASE_URL.replace(/\/+$/, "");
+    const headers = { apikey: cfg.SUPABASE_ANON_KEY, Authorization: "Bearer " + cfg.SUPABASE_ANON_KEY };
+    const step = async (label, fn) => {
+      lines.push("⏳ " + label);
+      show();
+      let res;
+      try { res = await fn(); } catch (e) { res = "❌ " + (e.message || e) + " — can't reach Supabase (internet/Wi-Fi?)"; }
+      const ok = res.startsWith("✅");
+      const m = res.match(/^(❌|⚠️)\s*(.*)$/s) || ["", "❌", res];
+      lines[lines.length - 1] = ok ? "✅ " + label : `${m[1]} ${label}\n     ${m[2]}`;
+      show();
+      return res.startsWith("✅");
+    };
+    $("checkBtn").disabled = true;
+    const sqlHint = "Run supabase-booth.sql in Supabase → SQL Editor.";
+    await step("Supabase reachable", async () => {
+      const r = await fetch(`${base}/rest/v1/booth_settings?select=id&limit=1`, { headers, cache: "no-store" });
+      if (r.ok) return "✅";
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 404 || /does not exist|schema cache/i.test(j.message || "")) return "❌ Settings table missing. " + sqlHint;
+      return `❌ ${r.status} ${j.message || ""}`;
+    });
+    await step("Photo table up to date", async () => {
+      const r = await fetch(`${base}/rest/v1/booth_photos?select=bucket&limit=0`, { headers, cache: "no-store" });
+      if (r.ok) return "✅";
+      const j = await r.json().catch(() => ({}));
+      return "❌ " + (j.message || r.status) + ". " + sqlHint;
+    });
+    await step("QR download folder (booth-share)", async () => {
+      const r = await fetch(`${base}/storage/v1/object/public/${SHARE_BUCKET}/__check__.jpg`, { cache: "no-store" });
+      const j = await r.json().catch(() => ({}));
+      const msg = `${j.message || ""} ${j.error || ""}`;
+      if (/bucket not found/i.test(msg)) return "❌ Folder doesn't exist. " + sqlHint;
+      if (/not.?found/i.test(msg)) return "✅";
+      return `⚠️ Unexpected answer: ${r.status} ${msg}`;
+    });
+    await step("Test upload", async () => {
+      // a 1x1 white JPEG, uploaded the same way as a real strip
+      const c = document.createElement("canvas");
+      c.width = c.height = 1;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 1, 1);
+      const blob = await canvasToBlob(c, "image/jpeg", 0.8);
+      const bucket = S.photo_qr ? SHARE_BUCKET : BUCKET;
+      const { error } = await supabase.storage.from(bucket).upload(`checks/${uuid()}.jpg`, blob, { contentType: "image/jpeg" });
+      if (!error) return "✅";
+      return `❌ ${error.message || error}${error.statusCode ? " (" + error.statusCode + ")" : ""}` +
+        (/row-level security|not found/i.test(error.message || "") ? ". " + sqlHint : "");
+    });
+    $("checkBtn").disabled = false;
+    Queue.flush();
+  });
   $("reloadBtn").addEventListener("click", () => location.reload());
   $("fullscreenBtn").addEventListener("click", () => {
     const el = document.documentElement;

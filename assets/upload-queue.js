@@ -63,6 +63,7 @@
   let bucket = null;
   let running = false;
   let lastError = null;
+  let skipped = 0;
   const listeners = new Set();
   const uploadedListeners = new Set();
 
@@ -86,20 +87,45 @@
     return /duplicate|already exists|23505|409/i.test(msg);
   }
 
+  // Files are stored as raw bytes (ArrayBuffer), not Blobs: Safari on
+  // iPhone/iPad can lose the contents of Blobs kept in IndexedDB, which
+  // made uploads fail with "Load failed". Older items may still hold a
+  // Blob; if that can't be read any more, the photo is gone.
+  async function fileOf(item) {
+    if (item.data) return new Blob([item.data], { type: item.mime });
+    try {
+      return new Blob([await item.blob.arrayBuffer()], { type: item.mime });
+    } catch (e) {
+      const err = new Error("This file can't be read from the tablet's storage any more.");
+      err.unreadable = true;
+      throw err;
+    }
+  }
+
+  function describe(step, e) {
+    const status = e && (e.statusCode || e.status);
+    return `${step}: ${(e && (e.message || e.error)) || e}${status ? ` (${status})` : ""}`;
+  }
+
   async function uploadOne(item) {
+    const file = await fileOf(item);
     // 1) the file
-    const { error: upErr } = await supabase.storage.from(item.bucket || bucket).upload(item.path, item.blob, {
+    let upErr;
+    try {
+      ({ error: upErr } = await supabase.storage.from(item.bucket || bucket).upload(item.path, file, {
       contentType: item.mime,
       upsert: false,
       cacheControl: "3600",
-    });
+      }));
+    } catch (e) { upErr = e; }
     // "Already exists" = a previous attempt got the file up but died
     // before the table row was written. The file is there — carry on.
-    if (upErr && !isDuplicateError(upErr)) throw upErr;
+    if (upErr && !isDuplicateError(upErr)) throw new Error(describe("Upload file", upErr));
 
     // 2) the table row
-    const { error: rowErr } = await supabase.from(item.table).insert(item.row);
-    if (rowErr && !isDuplicateError(rowErr)) throw rowErr;
+    let rowErr;
+    try { ({ error: rowErr } = await supabase.from(item.table).insert(item.row)); } catch (e) { rowErr = e; }
+    if (rowErr && !isDuplicateError(rowErr)) throw new Error(describe("Save record", rowErr));
   }
 
   async function processQueue() {
@@ -119,6 +145,15 @@
           lastError = null;
           uploadedListeners.forEach((fn) => { try { fn(item.id, item); } catch (e) { /* ignore */ } });
         } catch (e) {
+          if (e.unreadable) {
+            // nothing to retry — drop it so it doesn't block the others
+            console.warn("Dropping unreadable item", item.id);
+            await remove(item.id);
+            skipped++;
+            lastError = `${skipped} item(s) couldn't be read from this device and were skipped.`;
+            emit();
+            continue;
+          }
           console.warn("Upload failed, will retry", item.id, e);
           lastError = e.message || String(e);
           item.attempts = (item.attempts || 0) + 1;
@@ -148,6 +183,10 @@
 
     // item: { id, kind: "photo"|"video", blob, mime, path, table, row, bucket? }
     async add(item) {
+      if (item.blob && !item.data) {
+        item.data = await item.blob.arrayBuffer();
+        delete item.blob;
+      }
       item.queuedAt = Date.now();
       item.attempts = 0;
       await put(item);
