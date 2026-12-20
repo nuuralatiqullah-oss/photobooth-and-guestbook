@@ -225,14 +225,15 @@
   }
 
   // Full pipeline: print canvas -> dithered bits -> preview + ESC/POS bytes.
-  function preparePrint(canvas, photoRects) {
+  // opts: { rotation: 0|90|180|270, feedLines, cut }
+  function preparePrint(canvas, photoRects, opts = {}) {
     const raw = canvasToBits(canvas, photoRects);
-    const image = rotateBits(raw, window.PRINT_ROTATION_DEGREES || 0);
+    const image = rotateBits(raw, opts.rotation || 0);
     return {
       previewUrl: bitsToDataUrl(image),
       job: buildEscPosJob(image, {
-        cut: window.PRINT_AUTO_CUT !== false,
-        feedLines: window.PRINT_FEED_LINES || 4,
+        cut: opts.cut !== false,
+        feedLines: opts.feedLines == null ? 4 : opts.feedLines,
       }),
     };
   }

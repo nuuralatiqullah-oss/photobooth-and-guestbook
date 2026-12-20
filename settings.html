@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Booth Settings</title>
+<meta name="theme-color" content="#fbf5ec" />
+<meta name="robots" content="noindex" />
+<link rel="icon" href="assets/icon-192.png" />
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="assets/config.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Great+Vibes&family=Playfair+Display:wght@400;600&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="assets/theme.css" />
+<style>
+  h1.script{ font-family:"Great Vibes", cursive; font-weight:400; color:var(--rose); font-size:38px; line-height:1.1; margin:0; }
+  .card{ background:#fff; border:1px solid var(--line); border-radius:16px; box-shadow:0 8px 24px rgba(168,118,62,.10); }
+
+  #loginScreen{ min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; }
+  #loginBox{ width:100%; max-width:360px; padding:28px; }
+  #loginBox p{ margin:4px 0 20px; font-size:13px; color:var(--plum-soft); }
+  #loginBox input{ width:100%; padding:12px 14px; margin-bottom:10px; border-radius:12px; border:1px solid rgba(90,61,34,.2); font-size:15px; color:var(--plum); }
+  #loginBox .btn{ width:100%; margin-top:6px; }
+  #loginErr{ color:var(--danger); font-size:13px; margin-top:10px; display:none; }
+
+  #appScreen{ display:none; max-width:1180px; margin:0 auto; padding:18px 18px 120px; }
+  #appScreen.active{ display:block; }
+  header{ display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:18px; }
+  header .right{ display:flex; gap:8px; flex-wrap:wrap; }
+  header .btn{ font-size:14px; padding:9px 16px; text-decoration:none; }
+
+  .layout{ display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:20px; align-items:start; }
+  @media (max-width: 900px){ .layout{ grid-template-columns:1fr; } #previewCol{ order:-1; } }
+
+  section.card{ padding:18px 20px; margin-bottom:16px; }
+  section h2{ margin:0 0 2px; font-size:18px; }
+  section .desc{ margin:0 0 12px; font-size:13px; color:var(--plum-soft); }
+  .field{ padding:12px 0; border-top:1px solid var(--line); display:grid; grid-template-columns:220px minmax(0,1fr); gap:6px 16px; align-items:center; }
+  .field:first-of-type{ border-top:none; }
+  @media (max-width: 640px){ .field{ grid-template-columns:1fr; } }
+  .field > label, .field > .lbl{ font-weight:600; font-size:14px; }
+  .field .help{ grid-column:2; font-size:12px; color:var(--plum-soft); margin-top:-2px; }
+  @media (max-width: 640px){ .field .help{ grid-column:1; } }
+  input[type=text], input[type=number], select{
+    width:100%; padding:10px 12px; border-radius:10px; border:1px solid rgba(90,61,34,.22); font-size:15px; color:var(--plum); background:#fff;
+  }
+  input[type=number]{ max-width:120px; }
+  input:disabled{ background:#f6f1e9; color:var(--plum-soft); }
+  .opts{ display:flex; flex-wrap:wrap; gap:8px; }
+  .opt{ position:relative; }
+  .opt input{ position:absolute; opacity:0; pointer-events:none; }
+  .opt span{
+    display:inline-flex; align-items:center; gap:6px; padding:8px 14px; border-radius:999px; border:1px solid rgba(90,61,34,.22);
+    font-size:14px; cursor:pointer; background:#fff; user-select:none;
+  }
+  .opt input:checked + span{ background:var(--rose); border-color:var(--rose); color:#fff; }
+  .opt input:focus-visible + span{ outline:2px solid var(--gold); outline-offset:2px; }
+  .switch{ display:inline-flex; align-items:center; gap:10px; cursor:pointer; font-size:14px; }
+  .switch input{ width:20px; height:20px; accent-color:var(--rose); }
+  .lines{ display:flex; flex-direction:column; gap:8px; }
+  .swatches{ display:flex; gap:10px; flex-wrap:wrap; }
+  .swatch input{ position:absolute; opacity:0; }
+  .swatch{ position:relative; }
+  .swatch span{ display:flex; flex-direction:column; align-items:center; gap:4px; font-size:11.5px; cursor:pointer; }
+  .swatch i{ width:48px; height:48px; border-radius:12px; border:3px solid #fff; box-shadow:0 0 0 1px rgba(90,61,34,.25); display:flex; align-items:center; justify-content:center; font-style:normal; font-family:"Caveat",cursive; font-size:20px; font-weight:700; }
+  .swatch input:checked + span i{ box-shadow:0 0 0 3px var(--rose); }
+  .range{ display:flex; align-items:center; gap:12px; }
+  .range input{ flex:1; accent-color:var(--rose); }
+  .range b{ min-width:54px; text-align:right; }
+  .eventNote{ font-size:12.5px; background:var(--blush-soft); border:1px dashed rgba(90,61,34,.25); border-radius:10px; padding:8px 12px; color:var(--plum-soft); }
+
+  #previewCol{ position:sticky; top:14px; }
+  #previewCard{ padding:16px; text-align:center; }
+  #previewCard h3{ margin:0 0 10px; font-size:15px; }
+  #previewImg{ max-width:100%; max-height:62vh; border-radius:6px; box-shadow:0 10px 26px rgba(90,61,34,.2); background:#fff; }
+  #previewCard .opts{ justify-content:center; margin-bottom:12px; }
+  #langSample{ margin-top:14px; font-size:13px; text-align:left; background:var(--blush-soft); border-radius:10px; padding:10px 12px; }
+  #langSample div{ margin:2px 0; }
+
+  #saveBar{
+    position:fixed; left:0; right:0; bottom:0; z-index:100; background:rgba(255,255,255,.96); border-top:1px solid var(--line);
+    padding:12px 18px max(12px, env(safe-area-inset-bottom)); display:flex; gap:10px; align-items:center; justify-content:center; flex-wrap:wrap;
+    box-shadow:0 -8px 24px rgba(90,61,34,.08);
+  }
+  #dirtyNote{ font-size:13px; color:var(--plum-soft); }
+  #dirtyNote.dirty{ color:var(--rose-dark); font-weight:600; }
+</style>
+</head>
+<body>
+
+<div id="loginScreen">
+  <div id="loginBox" class="card">
+    <h1 class="script">Booth Settings</h1>
+    <p>Sign in with the same admin account as the admin page.</p>
+    <input id="email" type="email" placeholder="Admin email" autocomplete="username" />
+    <input id="password" type="password" placeholder="Password" autocomplete="current-password" />
+    <button class="btn primary" id="loginBtn">Sign In</button>
+    <div id="loginErr"></div>
+  </div>
+</div>
+
+<div id="appScreen">
+  <header>
+    <h1 class="script">Booth Settings</h1>
+    <div class="right">
+      <a class="btn" href="admin.html">← Admin</a>
+      <a class="btn" href="index.html" target="_blank">Open booth ↗</a>
+    </div>
+  </header>
+
+  <div class="layout">
+    <form id="form" autocomplete="off" onsubmit="return false">
+
+      <!-- GENERAL -->
+      <section class="card">
+        <h2>🌐 General</h2>
+        <p class="desc">Language and what guests see on the home screen.</p>
+
+        <div class="field">
+          <div class="lbl">Language</div>
+          <div class="opts">
+            <label class="opt"><input type="radio" name="language" value="both" /><span>Bahasa + English</span></label>
+            <label class="opt"><input type="radio" name="language" value="ms" /><span>Bahasa Melayu</span></label>
+            <label class="opt"><input type="radio" name="language" value="en" /><span>English</span></label>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="f_title">Home screen title</label>
+          <input type="text" id="f_title" name="title" maxlength="60" />
+          <div class="help">Leave blank to use the event name from the disposable-camera Event Settings.</div>
+        </div>
+
+        <div class="field">
+          <div class="lbl">Buttons on the home screen</div>
+          <div class="opts">
+            <label class="switch"><input type="checkbox" name="photo_enabled" /> 📷 Photo</label>
+            <label class="switch"><input type="checkbox" name="video_enabled" /> 🎥 Video</label>
+          </div>
+          <div class="help">Turn one off to run a photo-only or video-only booth.</div>
+        </div>
+
+        <div class="field">
+          <label for="f_idle">Back to home if no one touches it for</label>
+          <div class="range"><input type="range" id="f_idle" name="idle_seconds" min="20" max="300" step="10" /><b data-out="idle_seconds"></b></div>
+        </div>
+
+        <div class="field">
+          <label for="f_done">"Thank you" screen shows for</label>
+          <div class="range"><input type="range" id="f_done" name="done_seconds" min="3" max="30" step="1" /><b data-out="done_seconds"></b></div>
+        </div>
+      </section>
+
+      <!-- PHOTO STRIP -->
+      <section class="card">
+        <h2>📷 Photo strip</h2>
+        <p class="desc">How the strip looks and how the photo session runs.</p>
+
+        <div class="field">
+          <div class="lbl">Footer text</div>
+          <div class="opts">
+            <label class="opt"><input type="radio" name="strip_use_event_captions" value="true" /><span>Same as disposable camera</span></label>
+            <label class="opt"><input type="radio" name="strip_use_event_captions" value="false" /><span>Custom text</span></label>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="lbl">Footer lines</div>
+          <div class="lines">
+            <input type="text" name="strip_line1" maxlength="40" placeholder="Line 1 (small) — e.g. wedding of" />
+            <input type="text" name="strip_line2" maxlength="30" placeholder="Line 2 (big) — e.g. Atiq ♥ Anis" />
+            <input type="text" name="strip_line3" maxlength="40" placeholder="Line 3 (small) — e.g. #AtiqGotHisAnis" />
+            <div class="eventNote" id="eventNote"></div>
+          </div>
+          <div class="help">Type ♥ to get a small heart. Leave a line empty to skip it.</div>
+        </div>
+
+        <div class="field">
+          <div class="lbl">Date on the strip</div>
+          <div class="opts">
+            <label class="opt"><input type="radio" name="strip_date_mode" value="today" /><span>Today's date</span></label>
+            <label class="opt"><input type="radio" name="strip_date_mode" value="custom" /><span>Custom</span></label>
+            <label class="opt"><input type="radio" name="strip_date_mode" value="hidden" /><span>Hide</span></label>
+          </div>
+          <input type="text" name="strip_date_custom" maxlength="30" placeholder="e.g. 26 . 09 . 2026" style="grid-column:2" />
+        </div>
+
+        <div class="field">
+          <div class="lbl">Colour theme</div>
+          <div class="swatches" id="themeSwatches"></div>
+          <div class="help">For the saved colour strip. The receipt print is always black &amp; white.</div>
+        </div>
+
+        <div class="field">
+          <label for="f_font">Font</label>
+          <select id="f_font" name="strip_font"></select>
+        </div>
+
+        <div class="field">
+          <div class="lbl">Photo choices for guests</div>
+          <div class="opts">
+            <label class="opt"><input type="checkbox" name="photo_counts" value="1" /><span>1</span></label>
+            <label class="opt"><input type="checkbox" name="photo_counts" value="2" /><span>2</span></label>
+            <label class="opt"><input type="checkbox" name="photo_counts" value="3" /><span>3</span></label>
+            <label class="opt"><input type="checkbox" name="photo_counts" value="4" /><span>4</span></label>
+          </div>
+          <div class="help">Pick only one to skip the "how many photos?" screen.</div>
+        </div>
+
+        <div class="field">
+          <label for="f_pcd">Countdown before each photo</label>
+          <div class="range"><input type="range" id="f_pcd" name="photo_countdown" min="1" max="10" step="1" /><b data-out="photo_countdown"></b></div>
+        </div>
+
+        <div class="field">
+          <label for="f_gap">Pause between photos</label>
+          <div class="range"><input type="range" id="f_gap" name="shot_delay" min="0.5" max="5" step="0.1" /><b data-out="shot_delay"></b></div>
+        </div>
+
+        <div class="field">
+          <div class="lbl">Options</div>
+          <div class="lines">
+            <label class="switch"><input type="checkbox" name="photo_preview" /> Show preview (Retake / Print) before printing</label>
+            <label class="switch"><input type="checkbox" name="mirror" /> Mirror the camera (like a selfie)</label>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="lbl">Copies printed each time</div>
+          <div class="opts">
+            <label class="opt"><input type="radio" name="print_copies" value="1" /><span>1</span></label>
+            <label class="opt"><input type="radio" name="print_copies" value="2" /><span>2</span></label>
+            <label class="opt"><input type="radio" name="print_copies" value="3" /><span>3</span></label>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIDEO -->
+      <section class="card">
+        <h2>🎥 Video guestbook</h2>
+        <p class="desc">Videos are saved only, never printed.</p>
+
+        <div class="field">
+          <label for="f_vmax">Maximum length</label>
+          <div class="range"><input type="range" id="f_vmax" name="video_max_seconds" min="10" max="60" step="5" /><b data-out="video_max_seconds"></b></div>
+        </div>
+
+        <div class="field">
+          <label for="f_vcd">Countdown before recording</label>
+          <div class="range"><input type="range" id="f_vcd" name="video_countdown" min="0" max="10" step="1" /><b data-out="video_countdown"></b></div>
+        </div>
+
+        <div class="field">
+          <div class="lbl">Quality</div>
+          <div class="opts">
+            <label class="opt"><input type="radio" name="video_quality" value="720" /><span>720p (sharper)</span></label>
+            <label class="opt"><input type="radio" name="video_quality" value="480" /><span>480p (saves space)</span></label>
+          </div>
+          <div class="help" id="storageEstimate"></div>
+        </div>
+      </section>
+
+      <!-- PRINTER -->
+      <section class="card">
+        <h2>🖨️ Receipt printer</h2>
+        <p class="desc">Only change these if prints come out wrong.</p>
+
+        <div class="field">
+          <div class="lbl">Paper width</div>
+          <div class="opts">
+            <label class="opt"><input type="radio" name="print_width_dots" value="576" /><span>80 mm</span></label>
+            <label class="opt"><input type="radio" name="print_width_dots" value="384" /><span>58 mm</span></label>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="lbl">Rotation</div>
+          <div class="opts">
+            <label class="opt"><input type="radio" name="print_rotation" value="0" /><span>0°</span></label>
+            <label class="opt"><input type="radio" name="print_rotation" value="90" /><span>90°</span></label>
+            <label class="opt"><input type="radio" name="print_rotation" value="180" /><span>180°</span></label>
+            <label class="opt"><input type="radio" name="print_rotation" value="270" /><span>270°</span></label>
+          </div>
+          <div class="help">Change only if the print comes out sideways or upside down.</div>
+        </div>
+
+        <div class="field">
+          <label for="f_feed">Blank paper before cutting</label>
+          <div class="range"><input type="range" id="f_feed" name="print_feed_lines" min="0" max="12" step="1" /><b data-out="print_feed_lines"></b></div>
+          <div class="help">Raise it if the cutter cuts into the picture.</div>
+        </div>
+
+        <div class="field">
+          <div class="lbl">Auto cutter</div>
+          <label class="switch"><input type="checkbox" name="print_auto_cut" /> Cut the paper after each print</label>
+        </div>
+      </section>
+    </form>
+
+    <aside id="previewCol">
+      <div class="card" id="previewCard">
+        <h3>Preview</h3>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="pv_mode" value="color" checked /><span>Saved</span></label>
+          <label class="opt"><input type="radio" name="pv_mode" value="print" /><span>Printed</span></label>
+        </div>
+        <div class="opts" id="pvCounts"></div>
+        <img id="previewImg" alt="Strip preview" />
+        <div id="langSample"></div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<div id="saveBar" style="display:none">
+  <span id="dirtyNote">No changes</span>
+  <button class="btn" id="resetBtn">Reset to defaults</button>
+  <button class="btn" id="undoBtn">Undo changes</button>
+  <button class="btn primary" id="saveBtn">💾 Save</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="assets/settings-core.js"></script>
+<script src="assets/printer.js"></script>
+<script src="assets/strip.js"></script>
+<script src="assets/settings-page.js"></script>
+</body>
+</html>

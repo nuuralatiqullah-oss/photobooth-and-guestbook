@@ -1,5 +1,6 @@
 // ============================================================
 // booth.js — the kiosk: home screen, photobooth, video guestbook.
+// Behaviour and text come from BoothSettings (edited on settings.html).
 // ============================================================
 (function () {
   "use strict";
@@ -7,15 +8,18 @@
   const $ = (id) => document.getElementById(id);
   const cfg = window;
   const BUCKET = cfg.BOOTH_BUCKET || "booth-media";
-  const MAX_SEC = Number(cfg.VIDEO_MAX_SECONDS) || 30;
-  const COUNTDOWN = Number(cfg.PHOTO_COUNTDOWN_SECONDS) || 3;
-  const MIRROR = cfg.MIRROR_CAMERA !== false;
-  const IDLE_MS = (Number(cfg.IDLE_RESET_SECONDS) || 60) * 1000;
   const SAVE_WIDTH = 1200; // px width of the colour strip saved to Supabase
+  const SETTINGS_REFRESH_MS = 60 * 1000;
 
   const { Printer, preparePrint } = window.BoothPrinter;
   const Strip = window.BoothStrip;
   const Queue = window.UploadQueue;
+  const BS = window.BoothSettings;
+
+  // current settings + translator (replaced when settings change)
+  let S = BS.initial();
+  let t = BS.makeT(S.language);
+  let eventRow = null; // public.event_settings row from the disposable-camera app
 
   // ---------------------------------------------------------------
   // helpers
@@ -49,7 +53,7 @@
     c.toBlob((b) => (b ? res(b) : rej(new Error("Couldn't encode image"))), type, q));
 
   // ---------------------------------------------------------------
-  // Supabase + event settings
+  // Supabase
   // ---------------------------------------------------------------
   let supabase = null;
   if (window.supabase && cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY) {
@@ -58,36 +62,70 @@
     });
     Queue.init(supabase, BUCKET);
   } else {
-    toast("Supabase tak dapat load — semak internet & reload.", 8000);
+    toast("Supabase didn't load — check the internet and reload.", 8000);
   }
 
-  // Footer text: config.js STRIP_LINE* win; otherwise the caption lines
-  // from the disposable-camera admin's Event Settings.
-  const caption = { name: "", lines: [cfg.STRIP_LINE1 || "", cfg.STRIP_LINE2 || "", cfg.STRIP_LINE3 || ""] };
-  const configHasLines = caption.lines.some((s) => s.trim());
-  const CAPTION_CACHE_KEY = "booth-caption-v1";
-  try {
-    const cached = JSON.parse(localStorage.getItem(CAPTION_CACHE_KEY) || "null");
-    if (cached) applyEventSettings(cached);
-  } catch (e) { /* ignore */ }
+  const EVENT_CACHE_KEY = "booth-caption-v1";
+  try { eventRow = JSON.parse(localStorage.getItem(EVENT_CACHE_KEY) || "null"); } catch (e) { /* ignore */ }
 
-  function applyEventSettings(row) {
-    if (!row) return;
-    if (row.event_name && row.event_name.trim()) caption.name = row.event_name.trim();
-    if (!configHasLines) caption.lines = [row.caption_line1 || "", row.caption_line2 || "", row.caption_line3 || ""];
-    $("homeTitle").textContent = caption.name || caption.lines[1] || "Photobooth";
+  // Pulls the latest booth settings + event captions. Never interrupts a
+  // guest: changes are applied right away only on the home screen,
+  // otherwise the next time the booth returns home.
+  let pendingSettings = null;
+  async function refreshSettings() {
+    if (!supabase) return;
+    const res = await BS.fetchFromServer(supabase);
+    if (res.settings) {
+      const next = BS.sanitize(res.settings);
+      BS.writeCache(next);
+      if (JSON.stringify(next) !== JSON.stringify(S)) {
+        if (current === "homeScreen") applySettings(next);
+        else pendingSettings = next;
+      }
+    }
+    try {
+      const { data } = await supabase.from("event_settings").select("*").eq("id", "default").maybeSingle();
+      if (data) {
+        eventRow = data;
+        localStorage.setItem(EVENT_CACHE_KEY, JSON.stringify(data));
+        applyTitle();
+      }
+    } catch (e) { /* table may not exist — fine */ }
   }
-  if (supabase) {
-    supabase.from("event_settings").select("*").eq("id", "default").maybeSingle().then(({ data }) => {
-      if (!data) return;
-      applyEventSettings(data);
-      try { localStorage.setItem(CAPTION_CACHE_KEY, JSON.stringify(data)); } catch (e) { /* ignore */ }
-    }).catch(() => {});
+  setInterval(refreshSettings, SETTINGS_REFRESH_MS);
+
+  function applySettings(next) {
+    S = next;
+    t = BS.makeT(S.language);
+    document.documentElement.lang = S.language === "en" ? "en" : "ms";
+    document.querySelectorAll("[data-i18n]").forEach((el) => {
+      el.textContent = (el.dataset.pre || "") + t(el.dataset.i18n);
+    });
+    $("choosePhoto").style.display = S.photo_enabled ? "" : "none";
+    $("chooseVideo").style.display = S.video_enabled ? "" : "none";
+    $("cam").classList.toggle("mirror", S.mirror);
+    buildCountButtons();
+    applyTitle();
+    renderPills();
   }
-  function stripDate() {
-    if (cfg.STRIP_DATE === false) return "";
-    if (typeof cfg.STRIP_DATE === "string" && cfg.STRIP_DATE.trim()) return cfg.STRIP_DATE.trim();
-    return Strip.formatDate(new Date());
+
+  function applyTitle() {
+    const lines = S.strip_use_event_captions && eventRow
+      ? [eventRow.caption_line1, eventRow.caption_line2] : [S.strip_line1, S.strip_line2];
+    const title = (S.title || "").trim()
+      || (eventRow && (eventRow.event_name || "").trim())
+      || (lines[1] || "").trim()
+      || "Photobooth";
+    $("homeTitle").textContent = title;
+  }
+
+  function stripOpts() {
+    const { lines, date } = BS.stripText(S, eventRow);
+    const { theme, font } = BS.stripStyle(S);
+    return { lines, date, theme, font };
+  }
+  function printOpts() {
+    return { rotation: S.print_rotation, feedLines: S.print_feed_lines, cut: S.print_auto_cut };
   }
 
   // ---------------------------------------------------------------
@@ -108,6 +146,7 @@
     shots = [];
     recorded = null;
     show("homeScreen");
+    if (pendingSettings) { applySettings(pendingSettings); pendingSettings = null; }
   }
   document.querySelectorAll("[data-home]").forEach((b) => b.addEventListener("click", goHome));
 
@@ -115,23 +154,21 @@
   // camera
   // ---------------------------------------------------------------
   let stream = null;
-  let streamHasAudio = false;
+  let streamKey = "";
 
   async function startCamera(withAudio) {
-    if (stream && streamHasAudio === withAudio && stream.getVideoTracks().some((t) => t.readyState === "live")) return;
+    const h = S.video_quality === "480" && withAudio ? 480 : 720;
+    const key = `${withAudio}-${h}`;
+    if (stream && streamKey === key && stream.getVideoTracks().some((tr) => tr.readyState === "live")) return;
     stopCamera();
     $("cameraError").classList.remove("show");
-    const video = {
-      facingMode: "user",
-      width: { ideal: Number(cfg.VIDEO_WIDTH) || 1280 },
-      height: { ideal: Number(cfg.VIDEO_HEIGHT) || 720 },
-    };
+    const video = { facingMode: "user", width: { ideal: Math.round((h * 16) / 9) }, height: { ideal: h } };
     const audio = withAudio ? { echoCancellation: true, noiseSuppression: true, autoGainControl: true } : false;
     stream = await navigator.mediaDevices.getUserMedia({ video, audio });
-    streamHasAudio = withAudio;
+    streamKey = key;
     const cam = $("cam");
     cam.srcObject = stream;
-    cam.classList.toggle("mirror", MIRROR);
+    cam.classList.toggle("mirror", S.mirror);
     if (cam.readyState < 2) {
       await new Promise((res) => cam.addEventListener("loadeddata", res, { once: true }));
     }
@@ -139,25 +176,22 @@
   }
 
   function stopCamera() {
-    if (stream) stream.getTracks().forEach((t) => t.stop());
+    if (stream) stream.getTracks().forEach((tr) => tr.stop());
     stream = null;
+    streamKey = "";
     $("cam").srcObject = null;
   }
 
   function showCameraError(err) {
     console.error(err);
     let msg = err && err.message ? err.message : String(err);
-    if (err && (err.name === "NotAllowedError" || err.name === "SecurityError")) {
-      msg = "Kebenaran kamera/mikrofon ditolak. Buka tetapan Chrome → Site settings dan benarkan Camera & Microphone untuk laman ini.";
-    } else if (err && err.name === "NotFoundError") {
-      msg = "Tiada kamera dijumpai pada peranti ini.";
-    }
+    if (err && (err.name === "NotAllowedError" || err.name === "SecurityError")) msg = t("cam.err.perm");
+    else if (err && err.name === "NotFoundError") msg = t("cam.err.none");
     $("cameraErrorMsg").textContent = msg;
     $("cameraError").classList.add("show");
   }
 
-  // Positions the dashed 4:3 guide over the part of the (cover-fitted)
-  // preview that will actually end up in the strip.
+  // Dashed 4:3 guide over the part of the preview that ends up in the strip.
   function placeFrameGuide() {
     const cam = $("cam"), g = $("frameGuide");
     const vw = cam.videoWidth, vh = cam.videoHeight;
@@ -197,20 +231,28 @@
   let shots = [];
   let busy = false;
 
-  (function buildCountButtons() {
-    const labels = ["", "1 gambar", "2 gambar", "3 gambar", "4 gambar"];
-    for (let n = 1; n <= 4; n++) {
+  function buildCountButtons() {
+    const box = $("countChoices");
+    box.innerHTML = "";
+    box.style.gridTemplateColumns = `repeat(${Math.min(4, S.photo_counts.length)}, minmax(0,1fr))`;
+    S.photo_counts.forEach((n) => {
       const b = document.createElement("button");
       b.className = "countBtn";
-      b.innerHTML = `<div class="mini">${"<span></span>".repeat(n)}</div><div class="n">${n}</div><div class="t">${labels[n]}</div>`;
+      b.innerHTML = `<div class="mini">${"<span></span>".repeat(n)}</div><div class="n">${n}</div><div class="t"></div>`;
+      b.querySelector(".t").textContent = n === 1 ? t("count.n1") : t("count.n", { n });
       b.addEventListener("click", () => { photoCount = n; startPhotoSession(); });
-      $("countChoices").appendChild(b);
-    }
-  })();
+      box.appendChild(b);
+    });
+  }
 
   $("choosePhoto").addEventListener("click", () => {
-    show("countScreen");
     Strip.ensureFonts();
+    if (S.photo_counts.length === 1) {
+      photoCount = S.photo_counts[0];
+      startPhotoSession();
+    } else {
+      show("countScreen");
+    }
   });
 
   async function startPhotoSession() {
@@ -221,12 +263,13 @@
     $("recBar").classList.remove("show");
     $("startRecBtn").classList.remove("show");
     $("frameGuide").classList.add("show");
-    $("camMsg").textContent = "Bersedia… · Get ready!";
+    $("countdown").textContent = "";
+    $("camMsg").textContent = t("cam.ready");
     show("cameraScreen");
     for (let i = 0; i < photoCount; i++) {
-      const t = document.createElement("div");
-      t.className = "thumb";
-      $("shotDots").appendChild(t);
+      const th = document.createElement("div");
+      th.className = "thumb";
+      $("shotDots").appendChild(th);
     }
     try {
       await startCamera(false);
@@ -240,33 +283,37 @@
 
     for (let i = 0; i < photoCount; i++) {
       if (myRun !== runId) return;
-      $("camMsg").textContent = photoCount > 1 ? `Gambar ${i + 1} / ${photoCount}` : "Senyum! · Smile!";
-      if (!(await runCountdown(myRun, COUNTDOWN))) return;
+      $("camMsg").textContent = photoCount > 1 ? t("cam.shot", { i: i + 1, n: photoCount }) : t("cam.smile");
+      if (!(await runCountdown(myRun, S.photo_countdown))) return;
       flash();
       let shot;
       try {
-        shot = Strip.captureFrame($("cam"), MIRROR);
+        shot = Strip.captureFrame($("cam"), S.mirror);
       } catch (e) {
         busy = false;
         showCameraError(e);
         return;
       }
       shots.push(shot);
-      const thumb = $("shotDots").children[i];
       const img = document.createElement("img");
       img.src = shot.toDataURL("image/jpeg", 0.6);
-      thumb.appendChild(img);
-      await sleep(i < photoCount - 1 ? 1300 : 700);
+      $("shotDots").children[i].appendChild(img);
+      await sleep(i < photoCount - 1 ? S.shot_delay * 1000 : 700);
     }
     if (myRun !== runId) return;
     $("camMsg").textContent = "";
-    await showPhotoReview();
-    busy = false;
+    if (S.photo_preview) {
+      await showPhotoReview();
+      busy = false;
+    } else {
+      stopCamera();
+      savePrint();
+    }
   }
 
   async function showPhotoReview() {
     await Strip.ensureFonts();
-    const { canvas } = Strip.compose(shots, { width: 600, lines: caption.lines, date: stripDate() });
+    const { canvas } = Strip.compose(shots, { ...stripOpts(), width: 600 });
     $("stripPreview").src = canvas.toDataURL("image/jpeg", 0.85);
     stopCamera();
     show("reviewScreen");
@@ -275,36 +322,32 @@
   $("retakeBtn").addEventListener("click", startPhotoSession);
   document.querySelector("[data-cancel-photo]").addEventListener("click", goHome);
 
-  let lastStrip = null; // { printCanvas, rects } for "try again"
+  let lastStrip = null; // print-version strip, kept for "try again"
 
-  $("printBtn").addEventListener("click", async () => {
-    if (!shots.length) return goHome();
+  $("printBtn").addEventListener("click", () => { if (shots.length) savePrint(); else goHome(); });
+
+  async function savePrint() {
     const myRun = ++runId;
     busy = true;
-    setBusy({ title: "Sedang sediakan gambar…", sub: "Preparing your strip", spinner: true });
+    setBusy({ title: t("busy.prep"), spinner: true });
     show("busyScreen");
     try {
       await Strip.ensureFonts();
-      const opts = { lines: caption.lines, date: stripDate() };
+      const opts = stripOpts();
 
       // 1) Save first — the photo is safe on the tablet even if printing fails.
       const color = Strip.compose(shots, { ...opts, width: SAVE_WIDTH });
       const blob = await canvasToBlob(color.canvas, "image/jpeg", 0.9);
       const id = uuid();
       const now = new Date();
+      const path = `photos/${dayFolder(now)}/${id}.jpg`;
       await Queue.add({
-        id,
-        kind: "photo",
-        blob,
-        mime: "image/jpeg",
-        path: `photos/${dayFolder(now)}/${id}.jpg`,
-        table: "booth_photos",
-        row: { id, storage_path: `photos/${dayFolder(now)}/${id}.jpg`, photo_count: shots.length, captured_at: now.toISOString() },
+        id, kind: "photo", blob, mime: "image/jpeg", path, table: "booth_photos",
+        row: { id, storage_path: path, photo_count: shots.length, captured_at: now.toISOString() },
       });
 
       // 2) Print.
-      const pr = Strip.compose(shots, { ...opts, width: Number(cfg.PRINT_WIDTH_DOTS) || 576, forPrint: true });
-      lastStrip = pr;
+      lastStrip = Strip.compose(shots, { ...opts, width: S.print_width_dots, forPrint: true });
       shots = [];
       if (myRun !== runId) return;
       await printStrip(myRun);
@@ -312,23 +355,23 @@
       console.error(e);
       showPrintError(e);
     }
-  });
+  }
 
   async function printStrip(myRun) {
     busy = true;
-    setBusy({ title: "Sedang print…", sub: "Printing your strip 📸", spinner: true });
+    setBusy({ title: t("busy.print.h"), sub: t("busy.print.s"), spinner: true });
     try {
-      const { previewUrl, job } = preparePrint(lastStrip.canvas, lastStrip.photoRects);
+      const { previewUrl, job } = preparePrint(lastStrip.canvas, lastStrip.photoRects, printOpts());
       $("busyPreview").src = previewUrl;
       $("busyPreview").style.display = "";
       if (!Printer.device) {
         const ok = await Printer.tryReconnectSilently();
-        if (!ok) throw new Error("Printer belum disambung. Minta tuan rumah sambungkan printer. (Your photo is saved.)");
+        if (!ok) throw new Error(t("print.noprinter"));
       }
-      await Printer.sendRaw(job);
+      for (let c = 0; c < S.print_copies; c++) await Printer.sendRaw(job);
       if (myRun !== runId) return;
       busy = false;
-      showDone({ emoji: "🎉", title: "Siap! Ambil gambar anda", sub: "Done! Grab your strip from the printer 🤍" });
+      showDone({ emoji: "🎉", title: t("print.done.h"), sub: t("print.done.s") });
     } catch (e) {
       console.error(e);
       showPrintError(e);
@@ -338,12 +381,12 @@
   function showPrintError(e) {
     busy = false;
     setBusy({
-      title: "Alamak, tak dapat print",
-      sub: "Jangan risau — gambar anda dah disimpan. · Don't worry, your photo is saved.",
+      title: t("print.err.h"),
+      sub: t("print.err.s"),
       error: e.message || String(e),
       buttons: lastStrip
-        ? [{ label: "↻ Cuba lagi · Try again", primary: true, fn: () => printStrip(++runId) }, { label: "Selesai · Done", fn: goHome }]
-        : [{ label: "Selesai · Done", primary: true, fn: goHome }],
+        ? [{ label: "↻ " + t("try.again"), primary: true, fn: () => printStrip(++runId) }, { label: t("done"), fn: goHome }]
+        : [{ label: t("done"), primary: true, fn: goHome }],
     });
   }
 
@@ -394,10 +437,10 @@
     $("recBar").classList.remove("show");
     $("startRecBtn").classList.remove("show");
     $("countdown").textContent = "";
-    $("camMsg").textContent = `Sedia? Maksimum ${MAX_SEC} saat · Ready? Up to ${MAX_SEC}s`;
+    $("camMsg").textContent = t("rec.ready", { s: S.video_max_seconds });
     show("cameraScreen");
     if (pickMime() === null) {
-      showCameraError(new Error("Browser ini tak boleh rakam video. Guna Chrome terkini."));
+      showCameraError(new Error(t("cam.err.rec")));
       return;
     }
     try {
@@ -414,21 +457,21 @@
     const myRun = ++runId;
     busy = true;
     $("startRecBtn").classList.remove("show");
-    $("camMsg").textContent = "Rakaman bermula dalam… · Recording in…";
-    if (!(await runCountdown(myRun, 3))) return;
+    if (S.video_countdown > 0) {
+      $("camMsg").textContent = t("rec.in");
+      if (!(await runCountdown(myRun, S.video_countdown))) return;
+    }
     $("camMsg").textContent = "";
     startRecording(myRun);
   });
 
   function startRecording(myRun) {
+    const MAX_SEC = S.video_max_seconds;
     const mime = pickMime();
     const chunks = [];
+    const vbps = S.video_quality === "480" ? 1200000 : Number(cfg.VIDEO_BITS_PER_SECOND) || 2500000;
     try {
-      recorder = new MediaRecorder(stream, {
-        mimeType: mime || undefined,
-        videoBitsPerSecond: Number(cfg.VIDEO_BITS_PER_SECOND) || 2500000,
-        audioBitsPerSecond: 128000,
-      });
+      recorder = new MediaRecorder(stream, { mimeType: mime || undefined, videoBitsPerSecond: vbps, audioBitsPerSecond: 128000 });
     } catch (e) {
       busy = false;
       showCameraError(e);
@@ -442,7 +485,7 @@
       const discarded = recorder && recorder._discard;
       recorder = null;
       if (discarded || myRun !== runId) return;
-      const type = (mime || chunks[0]?.type || "video/webm").split(";")[0];
+      const type = (mime || (chunks[0] && chunks[0].type) || "video/webm").split(";")[0];
       recorded = {
         blob: new Blob(chunks, { type }),
         mime: type,
@@ -457,8 +500,8 @@
     const bar = $("recProgress").firstElementChild;
     const tick = () => {
       const s = (Date.now() - startedAt) / 1000;
-      const left = Math.max(0, MAX_SEC - s);
-      $("recTimeTxt").textContent = `0:${String(Math.ceil(left)).padStart(2, "0")}`;
+      const left = Math.max(0, Math.ceil(MAX_SEC - s));
+      $("recTimeTxt").textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
       bar.style.width = Math.min(100, (s / MAX_SEC) * 100) + "%";
       if (s >= MAX_SEC) stopRecorder(false);
     };
@@ -509,12 +552,7 @@
       const ext = recorded.mime.includes("mp4") ? "mp4" : "webm";
       const path = `videos/${dayFolder(now)}/${id}.${ext}`;
       await Queue.add({
-        id,
-        kind: "video",
-        blob: recorded.blob,
-        mime: recorded.mime,
-        path,
-        table: "booth_videos",
+        id, kind: "video", blob: recorded.blob, mime: recorded.mime, path, table: "booth_videos",
         row: {
           id,
           storage_path: path,
@@ -525,10 +563,10 @@
         },
       });
       goHome();
-      showDone({ emoji: "💌", title: "Terima kasih!", sub: "Ucapan anda dah disimpan untuk pengantin 🤍 · Your message has been saved." });
+      showDone({ emoji: "💌", title: t("video.done.h"), sub: t("video.done.s") });
     } catch (e) {
       console.error(e);
-      toast("Tak dapat simpan video: " + (e.message || e), 6000);
+      toast(t("video.save.err") + ": " + (e.message || e), 6000);
     } finally {
       $("videoSaveBtn").disabled = false;
     }
@@ -544,12 +582,12 @@
     $("doneTitle").textContent = title;
     $("doneSub").textContent = sub;
     show("doneScreen");
-    let left = 8;
+    let left = S.done_seconds;
     clearInterval(doneTimer);
     const myRun = runId;
     const tick = () => {
       if (current !== "doneScreen" || myRun !== runId) return clearInterval(doneTimer);
-      $("doneCountdown").textContent = `Kembali ke menu dalam ${left}s`;
+      $("doneCountdown").textContent = t("done.back", { s: left });
       if (left-- <= 0) { clearInterval(doneTimer); goHome(); }
     };
     tick();
@@ -565,7 +603,7 @@
   setInterval(() => {
     if (current === "homeScreen" || current === "doneScreen" || busy || recorder) return;
     if ($("settings").classList.contains("active")) return;
-    if (Date.now() - lastTouch > IDLE_MS) goHome();
+    if (Date.now() - lastTouch > S.idle_seconds * 1000) goHome();
   }, 5000);
 
   // ---------------------------------------------------------------
@@ -576,19 +614,28 @@
     if (cls) el.classList.add(cls);
     el.querySelector(".txt").textContent = text;
   }
-  Printer.onStatus((s) => {
-    setPill($("printerPill"), s.connected ? "ok" : "", s.connected ? "🖨️ Printer sedia" : "🖨️ " + s.text);
-    setPill($("settingsPrinterPill"), s.connected ? "ok" : "", s.text);
-  });
+  let printerState = Printer.status();
+  let queueState = null;
+  function renderPills() {
+    const p = printerState;
+    setPill($("printerPill"), p.connected ? "ok" : "", "🖨️ " + (p.connected ? t("st.printer.ok") : t("st.printer.no")));
+    setPill($("settingsPrinterPill"), p.connected ? "ok" : "", p.text);
+    $("printerPill").style.display = S.photo_enabled ? "" : "none";
+    const q = queueState;
+    if (!q) return;
+    let text, cls;
+    if (!q.pending) { text = "✅ " + t("st.up.ok"); cls = "ok"; }
+    else if (!q.online) { text = "📴 " + t("st.up.off", { n: q.pending }); cls = "warn"; }
+    else { text = "⏳ " + t("st.up.wait", { n: q.pending }); cls = "warn"; }
+    setPill($("uploadPill"), cls, text);
+  }
+  Printer.onStatus((s) => { printerState = s; renderPills(); });
 
   let pendingCount = 0;
   Queue.onChange((q) => {
+    queueState = q;
     pendingCount = q.pending;
-    let text, cls;
-    if (!q.pending) { text = "✅ Semua dah upload"; cls = "ok"; }
-    else if (!q.online) { text = `📴 Offline — ${q.pending} disimpan di tablet`; cls = "warn"; }
-    else { text = `⏳ ${q.pending} menunggu upload`; cls = "warn"; }
-    setPill($("uploadPill"), cls, text);
+    renderPills();
     $("settingsInfo").textContent =
       `Waiting on this tablet: ${q.pending} (${q.photos} photo strips, ${q.videos} videos)\n` +
       `Internet: ${q.online ? "online" : "OFFLINE"}${q.uploading ? " · uploading…" : ""}` +
@@ -611,12 +658,15 @@
   });
   ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => title.addEventListener(ev, () => clearTimeout(pressTimer)));
   title.addEventListener("contextmenu", (e) => e.preventDefault());
-  $("closeSettingsBtn").addEventListener("click", () => $("settings").classList.remove("active"));
+  $("closeSettingsBtn").addEventListener("click", () => {
+    $("settings").classList.remove("active");
+    refreshSettings();
+  });
 
   $("connectPrinterBtn").addEventListener("click", async () => {
     try {
       await Printer.connectPicker();
-      toast("Printer dah disambung! 🎉");
+      toast("Printer connected 🎉");
     } catch (e) {
       if (e && e.name === "NotFoundError") return; // picker cancelled
       toast(e.message || String(e), 6000);
@@ -626,17 +676,16 @@
   $("testPrintBtn").addEventListener("click", async () => {
     try {
       await Strip.ensureFonts();
-      // a grey-gradient test "photo" + the real footer text
-      const t = document.createElement("canvas");
-      t.width = 800; t.height = 600;
-      const ctx = t.getContext("2d");
+      const tc = document.createElement("canvas");
+      tc.width = 800; tc.height = 600;
+      const ctx = tc.getContext("2d");
       const g = ctx.createLinearGradient(0, 0, 800, 0);
       g.addColorStop(0, "#000"); g.addColorStop(1, "#fff");
       ctx.fillStyle = g; ctx.fillRect(0, 0, 800, 600);
       ctx.fillStyle = "#fff"; ctx.font = "700 90px Poppins"; ctx.textAlign = "center";
       ctx.fillText("TEST", 400, 330);
-      const pr = Strip.compose([t], { width: Number(cfg.PRINT_WIDTH_DOTS) || 576, forPrint: true, lines: caption.lines, date: stripDate() });
-      const { job } = preparePrint(pr.canvas, pr.photoRects);
+      const pr = Strip.compose([tc], { ...stripOpts(), width: S.print_width_dots, forPrint: true });
+      const { job } = preparePrint(pr.canvas, pr.photoRects, printOpts());
       if (!Printer.device && !(await Printer.tryReconnectSilently())) throw new Error("Connect the printer first.");
       await Printer.sendRaw(job);
       toast("Test print sent ✓");
@@ -665,7 +714,9 @@
     } catch (e) { /* not critical */ }
   }
   document.addEventListener("pointerdown", keepAwake, { once: true });
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") keepAwake(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") { keepAwake(); refreshSettings(); }
+  });
 
   // ---------------------------------------------------------------
   // floating hearts
@@ -684,6 +735,8 @@
   })();
 
   // boot
+  applySettings(S);
+  refreshSettings();
   Printer.tryReconnectSilently();
   Strip.ensureFonts();
 })();

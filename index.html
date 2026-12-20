@@ -19,7 +19,7 @@
 
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Great+Vibes&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Great+Vibes&family=Playfair+Display:wght@400;600&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="assets/theme.css" />
 <style>
   html,body{ overflow:hidden; user-select:none; -webkit-user-select:none; }
@@ -154,17 +154,17 @@
 <!-- HOME -->
 <section class="screen active" id="homeScreen">
   <h1 id="homeTitle">Photobooth</h1>
-  <p id="homeSub">Pilih satu · Choose one</p>
+  <p id="homeSub" data-i18n="home.sub"></p>
   <div id="choices">
     <button class="choice" id="choosePhoto">
       <span class="icon">📷</span>
-      <span class="label">Photo</span>
-      <span class="hint">Ambil gambar &amp; print · Take photos &amp; print</span>
+      <span class="label" data-i18n="home.photo"></span>
+      <span class="hint" data-i18n="home.photo.hint"></span>
     </button>
     <button class="choice" id="chooseVideo">
       <span class="icon">🎥</span>
-      <span class="label">Video</span>
-      <span class="hint">Rakam ucapan · Record a message</span>
+      <span class="label" data-i18n="home.video"></span>
+      <span class="hint" data-i18n="home.video.hint"></span>
     </button>
   </div>
   <div id="statusBar">
@@ -175,9 +175,9 @@
 
 <!-- PHOTO: how many? -->
 <section class="screen" id="countScreen">
-  <button class="btn ghost backBtn" data-home>← Kembali</button>
-  <h2>Berapa keping gambar?</h2>
-  <p class="sub">How many photos on your strip?</p>
+  <button class="btn ghost backBtn" data-home data-i18n="back" data-pre="← "></button>
+  <h2 data-i18n="count.h"></h2>
+  <p class="sub" data-i18n="count.s"></p>
   <div id="countChoices"></div>
 </section>
 
@@ -190,51 +190,51 @@
     <div id="countdown"></div>
     <div id="camTop"><div id="camMsg"></div></div>
     <div id="shotDots"></div>
-    <button class="btn primary big" id="startRecBtn">🔴 Mula rakam · Start</button>
+    <button class="btn primary big" id="startRecBtn" data-i18n="rec.start" data-pre="🔴 "></button>
     <div id="recBar">
       <div id="recTime"><span class="dot"></span><span id="recTimeTxt">0:00</span></div>
       <div id="recProgress"><div></div></div>
-      <button id="stopBtn">■ Stop</button>
+      <button id="stopBtn" data-i18n="rec.stop" data-pre="■ "></button>
     </div>
     <div id="cameraError">
       <div class="bigEmoji">📷</div>
-      <h2>Kamera tak dapat dibuka</h2>
+      <h2 data-i18n="cam.err.h"></h2>
       <p class="sub" id="cameraErrorMsg"></p>
-      <button class="btn primary" data-home>Kembali</button>
+      <button class="btn primary" data-home data-i18n="back"></button>
     </div>
   </div>
-  <button class="btn ghost backBtn" id="camBackBtn">← Kembali</button>
+  <button class="btn ghost backBtn" id="camBackBtn" data-i18n="back" data-pre="← "></button>
 </section>
 
 <!-- PHOTO REVIEW -->
 <section class="screen" id="reviewScreen">
   <div id="stripPreviewWrap"><img id="stripPreview" alt="Photo strip preview" /></div>
   <div class="reviewSide">
-    <h2>Cantik! 😍</h2>
-    <p class="sub">Looking good! Print it?</p>
-    <button class="btn primary big" id="printBtn">🖨️ Print</button>
-    <button class="btn ghost" id="retakeBtn">↺ Ambil semula · Retake</button>
-    <button class="btn link" data-cancel-photo>Batal · Cancel</button>
+    <h2 data-i18n="review.h"></h2>
+    <p class="sub" data-i18n="review.s"></p>
+    <button class="btn primary big" id="printBtn" data-i18n="print" data-pre="🖨️ "></button>
+    <button class="btn ghost" id="retakeBtn" data-i18n="retake" data-pre="↺ "></button>
+    <button class="btn link" data-cancel-photo data-i18n="cancel"></button>
   </div>
 </section>
 
 <!-- VIDEO REVIEW -->
 <section class="screen" id="videoReviewScreen">
-  <h2>Tonton semula · Watch it back</h2>
-  <p class="sub" style="margin-bottom:16px">Happy with your message?</p>
+  <h2 data-i18n="vreview.h"></h2>
+  <p class="sub" style="margin-bottom:16px" data-i18n="vreview.s"></p>
   <video id="reviewVideo" playsinline controls></video>
   <div class="rowBtns">
-    <button class="btn ghost" id="videoRetakeBtn">↺ Rakam semula · Retake</button>
-    <button class="btn primary big" id="videoSaveBtn">💌 Hantar · Save</button>
+    <button class="btn ghost" id="videoRetakeBtn" data-i18n="vretake" data-pre="↺ "></button>
+    <button class="btn primary big" id="videoSaveBtn" data-i18n="vsave" data-pre="💌 "></button>
   </div>
-  <button class="btn link" data-cancel-video style="margin-top:10px">Batal · Cancel</button>
+  <button class="btn link" data-cancel-video style="margin-top:10px" data-i18n="cancel"></button>
 </section>
 
 <!-- BUSY (printing) -->
 <section class="screen" id="busyScreen">
   <img id="busyPreview" alt="" />
   <div class="spinner" id="busySpinner"></div>
-  <h2 id="busyTitle">Sedang print…</h2>
+  <h2 id="busyTitle"></h2>
   <p class="sub" id="busySub"></p>
   <div id="busyError"></div>
   <div class="rowBtns" id="busyBtns"></div>
@@ -243,9 +243,9 @@
 <!-- DONE -->
 <section class="screen" id="doneScreen">
   <div class="bigEmoji" id="doneEmoji">🤍</div>
-  <h2 id="doneTitle">Terima kasih!</h2>
-  <p class="sub" id="doneSub">Thank you!</p>
-  <button class="btn primary big" data-home>Selesai · Done</button>
+  <h2 id="doneTitle"></h2>
+  <p class="sub" id="doneSub"></p>
+  <button class="btn primary big" data-home data-i18n="done"></button>
   <div id="doneCountdown"></div>
 </section>
 
@@ -253,7 +253,7 @@
 <div id="settings">
   <div id="settingsBox">
     <h3>⚙️ Booth settings</h3>
-    <p class="muted">Untuk tuan rumah sahaja · For the host only.</p>
+    <p class="muted">For the host only. Language, photo strip and other options are on the <b>Settings</b> page (admin → ⚙️ Settings).</p>
     <div class="group">
       <b>Printer</b>
       <div class="row">
@@ -283,6 +283,7 @@
 
 <div class="toast" id="toast"></div>
 
+<script src="assets/settings-core.js"></script>
 <script src="assets/printer.js"></script>
 <script src="assets/upload-queue.js"></script>
 <script src="assets/strip.js"></script>

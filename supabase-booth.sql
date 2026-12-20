@@ -14,6 +14,7 @@
 --       videos/...  -> video messages (MP4 or WebM)
 --   * table public.booth_photos
 --   * table public.booth_videos
+--   * table public.booth_settings  (Settings page)
 --
 -- Who can do what:
 --   * The booth tablet (anonymous, not signed in) can only UPLOAD.
@@ -125,3 +126,35 @@ drop policy if exists "admin can delete booth media" on storage.objects;
 create policy "admin can delete booth media"
   on storage.objects for delete to authenticated
   using (bucket_id = 'booth-media');
+
+
+-- 5. Booth settings (edited on settings.html) -------------------
+-- One row (id = 'default') holding all booth settings as JSON:
+-- language, photo strip text/theme/font, photo counts, video length,
+-- printer options, etc. The booth tablet reads it (and caches it so it
+-- still works offline); only the signed-in admin can change it.
+create table if not exists public.booth_settings (
+  id text primary key default 'default',
+  settings jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+insert into public.booth_settings (id) values ('default')
+  on conflict (id) do nothing;
+
+alter table public.booth_settings enable row level security;
+
+drop policy if exists "anyone can read booth settings" on public.booth_settings;
+create policy "anyone can read booth settings"
+  on public.booth_settings for select to anon, authenticated
+  using (true);
+
+drop policy if exists "admin can update booth settings" on public.booth_settings;
+create policy "admin can update booth settings"
+  on public.booth_settings for update to authenticated
+  using (true) with check (true);
+
+drop policy if exists "admin can insert booth settings" on public.booth_settings;
+create policy "admin can insert booth settings"
+  on public.booth_settings for insert to authenticated
+  with check (true);

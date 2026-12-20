@@ -18,6 +18,7 @@ that app changes; this repo only adds two new tables and one new storage bucket.
 |---|---|
 | `index.html` | The booth, full-screen on the tablet |
 | `admin.html` | You: view, play, download and delete photo strips & videos |
+| `settings.html` | You: language, photo strip design, video length, printer options (admin → ⚙️ Settings) |
 
 ## How saving works (save on the tablet first, then upload)
 
@@ -54,12 +55,24 @@ Repo → **Settings → Pages → Source: GitHub Actions**. Every push to `main`
 deploys automatically. The site will be at
 `https://<your-github-username>.github.io/photobooth-and-guestbook/`.
 
-### 3. Photo strip footer text
-By default the strip footer uses the **caption lines you already set** in the
-disposable-camera admin page (⚙️ Event Settings), plus the date. To use
-different text for the booth only, fill in `STRIP_LINE1..3` in
-[`assets/config.js`](assets/config.js). A `♥` draws as a small heart. Set a
-fixed date with `STRIP_DATE`, or `false` to hide it.
+### 3. Settings page
+Open **admin.html → ⚙️ Settings** (same login). Everything is saved in
+Supabase (`booth_settings` table), so you can change it from your phone: the
+booth tablet picks up changes within a minute (or as soon as it returns to the
+home screen; it never interrupts a guest), and remembers them offline.
+
+| Section | What you can change |
+|---|---|
+| 🌐 General | Language (Bahasa + English / Bahasa only / English only), home title, show Photo and/or Video buttons, idle reset time, thank-you screen time |
+| 📷 Photo strip | Footer text (same as the disposable camera's Event Settings, or custom), date (today / custom / hidden), colour theme, font, which photo counts guests can pick (1–4), countdown, pause between photos, preview before printing, mirror, number of copies |
+| 🎥 Video | Maximum length (10–60 s), countdown, quality (720p / 480p) with a storage estimate |
+| 🖨️ Printer | Paper width (80 / 58 mm), rotation, blank feed before cutting, auto cutter |
+
+The page shows a live preview of the strip, both the saved colour version and
+the printed black & white version.
+
+> If you ran `supabase-booth.sql` before the Settings page existed, **run it
+> again**. It's safe to re-run and adds the `booth_settings` table.
 
 ### 4. Set up the tablet
 1. Open `…/photobooth-and-guestbook/index.html` in **Chrome** (not an in‑app
@@ -83,18 +96,10 @@ fixed date with `STRIP_DATE`, or `false` to hide it.
 
 ---
 
-## Settings you might tweak (`assets/config.js`)
+## `assets/config.js`
 
-| Setting | Default | Notes |
-|---|---|---|
-| `VIDEO_MAX_SECONDS` | `30` | Recording stops automatically |
-| `VIDEO_WIDTH` × `VIDEO_HEIGHT` | `1280 × 720` | 720p |
-| `VIDEO_BITS_PER_SECOND` | `2500000` | About 9–10 MB per 30 s clip |
-| `PHOTO_COUNTDOWN_SECONDS` | `3` | |
-| `MIRROR_CAMERA` | `true` | Saved photos match the mirror-like preview |
-| `PRINT_WIDTH_DOTS` | `576` | 80 mm paper; use `384` for 58 mm |
-| `PRINT_ROTATION_DEGREES` | `0` | Try `180`/`90`/`270` if a print comes out rotated |
-| `IDLE_RESET_SECONDS` | `60` | Back to home if a guest walks away mid‑way |
+Holds the Supabase URL/key and the **starting defaults** for every setting.
+Once you save on the Settings page, those saved values win.
 
 ## Storage
 
@@ -122,6 +127,9 @@ admin.html             admin gallery
 supabase-booth.sql     run once in Supabase
 manifest.json          full-screen "Add to Home screen"
 assets/config.js       Supabase keys + settings
+settings.html          settings page
+assets/settings-core.js  settings defaults + Malay/English text
+assets/settings-page.js  settings page logic
 assets/booth.js        booth screens & flow
 assets/strip.js        photo strip layout (colour + print versions)
 assets/printer.js      WebUSB + ESC/POS printing and dithering
