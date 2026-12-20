@@ -26,7 +26,12 @@
     $("loginErr").style.display = "block";
     return;
   }
-  const supabase = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
+  // ?kiosk=1 = opened from the booth tablet. Keep the login in memory only
+  // (never saved on the tablet) so closing settings signs the admin out.
+  const KIOSK = new URLSearchParams(location.search).get("kiosk") === "1";
+  if (KIOSK) document.body.classList.add("kiosk");
+  const supabase = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY,
+    KIOSK ? { auth: { persistSession: false, autoRefreshToken: true, detectSessionInUrl: false } } : undefined);
 
   // ---------------------------------------------------------------
   // auth (same session as admin.html)
@@ -233,7 +238,8 @@
       saved = await BS.saveToServer(supabase, s);
       writeForm(saved);
       refreshUi();
-      toast("Saved ✓ — the booth updates within a minute.");
+      toast(KIOSK ? "Saved ✓ — the booth will use it when you close settings." : "Saved ✓ — the booth updates within a minute.");
+      if (KIOSK && window.parent !== window) window.parent.postMessage("booth-settings-saved", location.origin);
     } catch (e) {
       console.error(e);
       const hint = /relation|does not exist|schema cache/i.test(e.message || "")
@@ -248,7 +254,8 @@
     writeForm(BS.sanitize({}));
     refreshUi();
   });
-  window.addEventListener("beforeunload", (e) => { if (isDirty()) { e.preventDefault(); e.returnValue = ""; } });
+  window.addEventListener("beforeunload", (e) => { if (!KIOSK && isDirty()) { e.preventDefault(); e.returnValue = ""; } });
+  window.boothSettingsDirty = () => $("appScreen").classList.contains("active") && isDirty();
 
   // ---------------------------------------------------------------
   // load

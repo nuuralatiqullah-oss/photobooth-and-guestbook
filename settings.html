@@ -84,6 +84,9 @@
     box-shadow:0 -8px 24px rgba(90,61,34,.08);
   }
   #dirtyNote{ font-size:13px; color:var(--plum-soft); }
+  /* opened inside the booth: the booth has its own close bar */
+  body.kiosk header .right, body.kiosk header h1{ display:none; }
+  body.kiosk header{ margin:0; }
   #dirtyNote.dirty{ color:var(--rose-dark); font-weight:600; }
 </style>
 </head>

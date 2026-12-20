@@ -81,18 +81,21 @@ the printed black & white version.
    trigger both prompts.
 3. Chrome menu → **Add to Home screen / Install**, then open it from that icon
    so it runs full-screen.
-4. Plug in the printer (USB OTG), then **long-press the "Photobooth" title for
-   1.5 s** to open the hidden settings → **Connect Printer** → pick the
-   printer → **Test print**.
+4. Plug in the printer (USB OTG), then tap **⚙️** (top-right of the home
+   screen) → **Connect Printer** → pick the printer → **Test print**.
    After this first time, the printer reconnects automatically.
 5. Settings (Android): turn off auto screen-lock/sleep, and turn on
    **Screen pinning** (Settings → Security → App pinning) so guests can't leave
    the booth.
 
-### Hidden settings (long-press the title on the home screen)
+### Settings on the booth itself (⚙️ button, top-right of the home screen)
+Tap ⚙️ (or long-press the title for 1.5 s) to open the host panel:
 - Printer status, **Connect Printer**, **Test print**
 - How many items are still waiting to upload, plus **Upload now**
 - Full screen and reload
+- **⚙️ Edit all settings**: the full Settings page right on the tablet. It
+  asks for the admin login every time and signs out when you close it, so the
+  login is never saved on the booth.
 
 ---
 

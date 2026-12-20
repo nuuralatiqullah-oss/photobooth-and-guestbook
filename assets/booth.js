@@ -602,7 +602,7 @@
   ["pointerdown", "keydown"].forEach((ev) => document.addEventListener(ev, () => { lastTouch = Date.now(); }, true));
   setInterval(() => {
     if (current === "homeScreen" || current === "doneScreen" || busy || recorder) return;
-    if ($("settings").classList.contains("active")) return;
+    if ($("settings").classList.contains("active") || $("fullSettings").classList.contains("active")) return;
     if (Date.now() - lastTouch > S.idle_seconds * 1000) goHome();
   }, 5000);
 
@@ -658,6 +658,29 @@
   });
   ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => title.addEventListener(ev, () => clearTimeout(pressTimer)));
   title.addEventListener("contextmenu", (e) => e.preventDefault());
+  $("gearBtn").addEventListener("click", () => $("settings").classList.add("active"));
+
+  // Full settings editor = settings.html?kiosk=1 in an overlay. In kiosk
+  // mode that page keeps the admin login in memory only, so closing the
+  // overlay (which unloads the page) signs out again.
+  $("openFullSettingsBtn").addEventListener("click", () => {
+    $("settings").classList.remove("active");
+    $("fullSettingsFrame").src = "settings.html?kiosk=1";
+    $("fullSettings").classList.add("active");
+  });
+  $("closeFullSettingsBtn").addEventListener("click", () => {
+    const win = $("fullSettingsFrame").contentWindow;
+    if (win && win.boothSettingsDirty && win.boothSettingsDirty() &&
+        !confirm("You have unsaved changes. Close without saving?")) return;
+    $("fullSettings").classList.remove("active");
+    $("fullSettingsFrame").src = "about:blank";
+    refreshSettings();
+  });
+  // the settings page tells us when it saved, so the booth updates at once
+  window.addEventListener("message", (ev) => {
+    if (ev.origin === location.origin && ev.data === "booth-settings-saved") refreshSettings();
+  });
+
   $("closeSettingsBtn").addEventListener("click", () => {
     $("settings").classList.remove("active");
     refreshSettings();

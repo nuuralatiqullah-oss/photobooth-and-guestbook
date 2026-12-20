@@ -146,6 +146,17 @@
   #settingsBox .group{ border-top:1px solid var(--line); padding:14px 0; display:flex; flex-direction:column; gap:10px; }
   #settingsBox .group .row{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
   #settingsInfo{ font-size:13px; color:var(--plum-soft); white-space:pre-wrap; }
+  #gearBtn{
+    position:fixed; top:max(14px, env(safe-area-inset-top)); right:16px; z-index:50;
+    width:46px; height:46px; border-radius:50%; border:1px solid var(--line); background:rgba(255,255,255,.7);
+    font-size:22px; line-height:1; display:flex; align-items:center; justify-content:center; opacity:.55;
+  }
+  #gearBtn:active{ opacity:1; }
+  #fullSettings{ position:fixed; inset:0; z-index:400; background:var(--ivory); display:none; flex-direction:column; }
+  #fullSettings.active{ display:flex; }
+  #fullSettingsBar{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 16px; border-bottom:1px solid var(--line); background:#fff; }
+  #fullSettingsBar b{ font-size:16px; }
+  #fullSettings iframe{ flex:1; border:0; width:100%; background:var(--ivory); }
 </style>
 </head>
 <body>
@@ -153,6 +164,7 @@
 
 <!-- HOME -->
 <section class="screen active" id="homeScreen">
+  <button id="gearBtn" aria-label="Settings" title="Settings">⚙️</button>
   <h1 id="homeTitle">Photobooth</h1>
   <p id="homeSub" data-i18n="home.sub"></p>
   <div id="choices">
@@ -253,7 +265,14 @@
 <div id="settings">
   <div id="settingsBox">
     <h3>⚙️ Booth settings</h3>
-    <p class="muted">For the host only. Language, photo strip and other options are on the <b>Settings</b> page (admin → ⚙️ Settings).</p>
+    <p class="muted">For the host only.</p>
+    <div class="group">
+      <b>Language, photo strip, video &amp; printer options</b>
+      <div class="row">
+        <button class="btn primary" id="openFullSettingsBtn">⚙️ Edit all settings</button>
+      </div>
+      <div class="muted" style="margin:0">Needs the admin login. You're signed out again when you close it, so guests can't get in.</div>
+    </div>
     <div class="group">
       <b>Printer</b>
       <div class="row">
@@ -279,6 +298,15 @@
       </div>
     </div>
   </div>
+</div>
+
+<!-- FULL SETTINGS (settings.html in kiosk mode) -->
+<div id="fullSettings">
+  <div id="fullSettingsBar">
+    <b>⚙️ Settings</b>
+    <button class="btn primary" id="closeFullSettingsBtn">✕ Close</button>
+  </div>
+  <iframe id="fullSettingsFrame" title="Settings"></iframe>
 </div>
 
 <div class="toast" id="toast"></div>
