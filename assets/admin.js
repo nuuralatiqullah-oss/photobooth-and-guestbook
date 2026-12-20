@@ -178,7 +178,7 @@
       const dur = v.duration_seconds ? `${Math.round(v.duration_seconds)}s · ` : "";
       el.innerHTML = `
         <div class="media"><video controls playsinline preload="metadata" src="${escapeHtml(urls.get(v.storage_path) || "")}"></video></div>
-        <div class="info"><b>${escapeHtml(v.guest_name || "Tanpa nama")}</b>
+        <div class="info"><b>${escapeHtml(v.guest_name || "Ucapan video")}</b>
           <div class="muted">${escapeHtml(fmtTime(v.captured_at))} · ${dur}${fmtBytes(v.size_bytes)}</div></div>
         <div class="actions">
           <button class="btn primary" data-dl>⬇️ Download</button>

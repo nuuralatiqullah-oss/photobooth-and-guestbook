@@ -130,14 +130,6 @@
   }
   .rowBtns{ display:flex; gap:16px; margin-top:22px; flex-wrap:wrap; justify-content:center; }
 
-  /* ---------- name ---------- */
-  #nameInput{
-    width:min(86vw, 520px); font-size:22px; padding:16px 20px; border-radius:16px; text-align:center;
-    border:2px solid rgba(184,137,74,.35); background:#fff; color:var(--plum); outline:none; font-family:inherit;
-  }
-  #nameInput:focus{ border-color:var(--rose); }
-  .tips{ margin:22px 0 0; padding:0; list-style:none; color:var(--plum-soft); font-size:15px; line-height:1.9; }
-
   /* ---------- busy / done ---------- */
   #busyPreview{ max-height:46vh; max-width:60vw; border:8px solid #fff; border-radius:6px; box-shadow:0 12px 30px rgba(90,61,34,.2); margin-bottom:22px; display:none; }
   .bigEmoji{ font-size:clamp(70px, 12vw, 120px); line-height:1; margin-bottom:10px; }
@@ -224,22 +216,6 @@
     <button class="btn ghost" id="retakeBtn">↺ Ambil semula · Retake</button>
     <button class="btn link" data-cancel-photo>Batal · Cancel</button>
   </div>
-</section>
-
-<!-- VIDEO: name -->
-<section class="screen" id="nameScreen">
-  <button class="btn ghost backBtn" data-home>← Kembali</button>
-  <div class="bigEmoji">🎥</div>
-  <h2>Siapa nama anda?</h2>
-  <p class="sub">Your name (optional) — so the couple knows who it's from</p>
-  <input id="nameInput" maxlength="60" placeholder="cth. Aunty Siti &amp; family" autocomplete="off" />
-  <div class="rowBtns">
-    <button class="btn primary big" id="nameNextBtn">Seterusnya · Next →</button>
-  </div>
-  <ul class="tips">
-    <li>⏱️ Maksimum <b id="maxSecTxt">30</b> saat · up to <b id="maxSecTxt2">30</b> seconds</li>
-    <li>🗣️ Cakap dekat dengan tablet · Speak close to the tablet</li>
-  </ul>
 </section>
 
 <!-- VIDEO REVIEW -->

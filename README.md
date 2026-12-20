@@ -4,7 +4,7 @@ A wedding kiosk for one tablet with two choices:
 
 | | 📷 **Photo** | 🎥 **Video** |
 |---|---|---|
-| What the guest does | Picks 1–4 photos → countdown → preview → **Print** | Types their name (optional) → records up to **30 s** → preview → **Save** |
+| What the guest does | Picks 1–4 photos → countdown → preview → **Print** | Taps Video → records up to **30 s** → preview → **Save** |
 | Printed? | Yes, a photobooth strip on the receipt printer | No |
 | Saved to | Supabase `booth-media/photos/` + `booth_photos` table | Supabase `booth-media/videos/` + `booth_videos` table |
 | Who can see it | Admin only (`admin.html`) | Admin only (`admin.html`) |

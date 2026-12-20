@@ -107,7 +107,6 @@
     clearReviewVideo();
     shots = [];
     recorded = null;
-    $("nameInput").value = "";
     show("homeScreen");
   }
   document.querySelectorAll("[data-home]").forEach((b) => b.addEventListener("click", goHome));
@@ -368,9 +367,6 @@
   // ---------------------------------------------------------------
   // VIDEO GUESTBOOK
   // ---------------------------------------------------------------
-  $("maxSecTxt").textContent = MAX_SEC;
-  $("maxSecTxt2").textContent = MAX_SEC;
-
   let recorder = null;
   let recorded = null; // { blob, mime, duration }
   let recTimer = null;
@@ -388,15 +384,7 @@
     return options.find((m) => MediaRecorder.isTypeSupported(m)) || "";
   }
 
-  $("chooseVideo").addEventListener("click", () => {
-    show("nameScreen");
-    setTimeout(() => $("nameInput").focus(), 200);
-  });
-  $("nameInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("nameNextBtn").click(); });
-  $("nameNextBtn").addEventListener("click", () => {
-    $("nameInput").blur();
-    openVideoCamera();
-  });
+  $("chooseVideo").addEventListener("click", openVideoCamera);
 
   async function openVideoCamera() {
     const myRun = ++runId;
@@ -406,7 +394,7 @@
     $("recBar").classList.remove("show");
     $("startRecBtn").classList.remove("show");
     $("countdown").textContent = "";
-    $("camMsg").textContent = "Sedia? · Ready?";
+    $("camMsg").textContent = `Sedia? Maksimum ${MAX_SEC} saat · Ready? Up to ${MAX_SEC}s`;
     show("cameraScreen");
     if (pickMime() === null) {
       showCameraError(new Error("Browser ini tak boleh rakam video. Guna Chrome terkini."));
@@ -520,7 +508,6 @@
       const now = new Date();
       const ext = recorded.mime.includes("mp4") ? "mp4" : "webm";
       const path = `videos/${dayFolder(now)}/${id}.${ext}`;
-      const name = $("nameInput").value.trim().slice(0, 60) || null;
       await Queue.add({
         id,
         kind: "video",
@@ -531,16 +518,14 @@
         row: {
           id,
           storage_path: path,
-          guest_name: name,
           duration_seconds: Math.round(recorded.duration * 10) / 10,
           mime_type: recorded.mime,
           size_bytes: recorded.blob.size,
           captured_at: now.toISOString(),
         },
       });
-      const who = name ? `, ${name}` : "";
       goHome();
-      showDone({ emoji: "💌", title: `Terima kasih${who}!`, sub: "Ucapan anda dah disimpan untuk pengantin 🤍 · Your message has been saved." });
+      showDone({ emoji: "💌", title: "Terima kasih!", sub: "Ucapan anda dah disimpan untuk pengantin 🤍 · Your message has been saved." });
     } catch (e) {
       console.error(e);
       toast("Tak dapat simpan video: " + (e.message || e), 6000);
