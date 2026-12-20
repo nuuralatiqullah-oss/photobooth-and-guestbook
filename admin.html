@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Photobooth &amp; Guestbook — Admin</title>
+<meta name="theme-color" content="#fbf5ec" />
+<meta name="robots" content="noindex" />
+<link rel="icon" href="assets/icon-192.png" />
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="assets/config.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="assets/theme.css" />
+<style>
+  h1.script{ font-family:"Great Vibes", cursive; font-weight:400; color:var(--rose); font-size:38px; line-height:1.1; margin:0; }
+  .card{ background:#fff; border:1px solid var(--line); border-radius:16px; box-shadow:0 8px 24px rgba(168,118,62,.10); }
+
+  #loginScreen{ min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; }
+  #loginBox{ width:100%; max-width:360px; padding:28px; }
+  #loginBox p{ margin:4px 0 20px; font-size:13px; color:var(--plum-soft); }
+  #loginBox input{
+    width:100%; padding:12px 14px; margin-bottom:10px; border-radius:12px; border:1px solid rgba(90,61,34,.2);
+    font-size:15px; color:var(--plum); background:#fff;
+  }
+  #loginBox .btn{ width:100%; margin-top:6px; }
+  #loginErr{ color:var(--danger); font-size:13px; margin-top:10px; display:none; }
+
+  #appScreen{ display:none; max-width:1200px; margin:0 auto; padding:18px 18px 60px; }
+  #appScreen.active{ display:block; }
+  header{ display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
+  header .right{ display:flex; gap:8px; flex-wrap:wrap; }
+  header .btn{ font-size:14px; padding:9px 16px; }
+
+  #summary{ display:grid; grid-template-columns:repeat(auto-fit, minmax(170px,1fr)); gap:12px; margin-bottom:18px; }
+  .stat{ padding:14px 16px; }
+  .stat .v{ font-size:26px; font-weight:700; }
+  .stat .l{ font-size:12.5px; color:var(--plum-soft); }
+  .meter{ height:7px; background:var(--blush); border-radius:9px; overflow:hidden; margin-top:8px; }
+  .meter div{ height:100%; background:var(--gold); width:0; }
+
+  #tabs{ display:flex; align-items:center; gap:22px; border-bottom:1px solid var(--line); margin-bottom:16px; flex-wrap:wrap; }
+  .tabBtn{ background:none; border:none; border-bottom:3px solid transparent; padding:10px 2px; font-size:16px; font-weight:700; color:rgba(90,61,34,.5); }
+  .tabBtn.active{ color:var(--plum); border-bottom-color:var(--rose); }
+  #tabs .spacer{ flex:1; }
+  #dlAllBtn{ font-size:14px; padding:9px 16px; margin-bottom:6px; }
+
+  .panel{ display:none; }
+  .panel.active{ display:block; }
+  .grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(220px,1fr)); gap:14px; }
+  #videoGrid{ grid-template-columns:repeat(auto-fill, minmax(300px,1fr)); }
+  .item{ overflow:hidden; display:flex; flex-direction:column; }
+  .item .media{ background:#f3eadb; display:flex; align-items:center; justify-content:center; }
+  .item img{ width:100%; height:300px; object-fit:contain; display:block; cursor:zoom-in; }
+  .item video{ width:100%; aspect-ratio:16/9; background:#000; display:block; }
+  .item .info{ padding:10px 12px 4px; font-size:13px; }
+  .item .info b{ font-size:14.5px; }
+  .item .info .muted{ color:var(--plum-soft); font-size:12px; }
+  .item .actions{ display:flex; gap:8px; padding:8px 12px 12px; }
+  .item .actions .btn{ font-size:13px; padding:7px 14px; }
+  .empty{ text-align:center; color:var(--plum-soft); padding:50px 0; }
+
+  #lightbox{ position:fixed; inset:0; background:rgba(30,20,12,.85); display:none; align-items:center; justify-content:center; z-index:400; padding:20px; }
+  #lightbox.active{ display:flex; }
+  #lightbox img{ max-width:100%; max-height:100%; border-radius:6px; }
+
+  #progress{ position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:450; display:none; padding:14px 20px; min-width:280px; text-align:center; font-size:14px; }
+  #progress.active{ display:block; }
+</style>
+</head>
+<body>
+
+<div id="loginScreen">
+  <div id="loginBox" class="card">
+    <h1 class="script">Booth Admin</h1>
+    <p>Log masuk dengan akaun admin yang sama seperti app disposable camera.</p>
+    <input id="email" type="email" placeholder="Emel admin" autocomplete="username" />
+    <input id="password" type="password" placeholder="Kata laluan" autocomplete="current-password" />
+    <button class="btn primary" id="loginBtn">Sign In</button>
+    <div id="loginErr"></div>
+  </div>
+</div>
+
+<div id="appScreen">
+  <header>
+    <h1 class="script">Photobooth &amp; Guestbook</h1>
+    <div class="right">
+      <button class="btn" id="refreshBtn">🔄 Refresh</button>
+      <button class="btn" id="logoutBtn">Sign out</button>
+    </div>
+  </header>
+
+  <div id="summary">
+    <div class="card stat"><div class="v" id="statPhotos">–</div><div class="l">Photo strips</div></div>
+    <div class="card stat"><div class="v" id="statVideos">–</div><div class="l">Video messages</div></div>
+    <div class="card stat"><div class="v" id="statMinutes">–</div><div class="l">Minutes of video</div></div>
+    <div class="card stat">
+      <div class="v" id="statStorage">–</div><div class="l">Video storage used (of 1 GB free plan)</div>
+      <div class="meter"><div id="storageMeter"></div></div>
+    </div>
+  </div>
+
+  <div id="tabs">
+    <button class="tabBtn active" data-tab="photosPanel">📷 Photos <span id="tabPhotoCount"></span></button>
+    <button class="tabBtn" data-tab="videosPanel">🎥 Videos <span id="tabVideoCount"></span></button>
+    <span class="spacer"></span>
+    <button class="btn primary" id="dlAllBtn">⬇️ Download all</button>
+  </div>
+
+  <div class="panel active" id="photosPanel"><div class="grid" id="photoGrid"></div></div>
+  <div class="panel" id="videosPanel"><div class="grid" id="videoGrid"></div></div>
+</div>
+
+<div id="lightbox"><img alt="" /></div>
+<div id="progress" class="card"></div>
+<div class="toast" id="toast"></div>
+
+<script src="assets/admin.js"></script>
+</body>
+</html>

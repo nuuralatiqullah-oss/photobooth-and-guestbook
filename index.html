@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+<title>Photobooth &amp; Guestbook</title>
+<link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#fbf5ec" />
+<link rel="icon" href="assets/icon-192.png" />
+<link rel="apple-touch-icon" href="assets/icon-192.png" />
+
+<!--
+  The booth page — runs full-screen on the kiosk tablet.
+  Guests are NOT signed in: this page can only upload (see
+  supabase-booth.sql). Viewing/downloading is done on admin.html.
+-->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="assets/config.js"></script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Great+Vibes&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="assets/theme.css" />
+<style>
+  html,body{ overflow:hidden; user-select:none; -webkit-user-select:none; }
+  .screen{
+    position:fixed; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center;
+    padding:max(20px, env(safe-area-inset-top)) 24px max(20px, env(safe-area-inset-bottom));
+    text-align:center; z-index:1;
+  }
+  .screen.active{ display:flex; }
+  .screen h2{ margin:0 0 6px; font-size:clamp(22px, 3.4vw, 34px); font-weight:700; }
+  .screen .sub{ margin:0 0 26px; color:var(--plum-soft); font-size:clamp(14px, 1.8vw, 18px); }
+  .backBtn{ position:absolute; top:max(16px, env(safe-area-inset-top)); left:18px; z-index:40; }
+
+  /* ---------- home ---------- */
+  #homeTitle{ font-family:"Great Vibes", cursive; color:var(--rose); font-size:clamp(46px, 8vw, 92px); line-height:1; margin:0; }
+  #homeSub{ color:var(--plum-soft); font-size:clamp(14px, 2vw, 20px); margin:8px 0 clamp(24px, 5vh, 48px); }
+  #choices{ display:flex; gap:clamp(16px, 3vw, 36px); width:100%; max-width:900px; justify-content:center; }
+  .choice{
+    flex:1; max-width:400px; aspect-ratio:1/1.05; border:none; border-radius:28px;
+    background:#fff; color:var(--plum);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px;
+    box-shadow:0 14px 36px rgba(168,118,62,.18); border:2px solid rgba(184,137,74,.25);
+    transition:transform .12s;
+  }
+  .choice:active{ transform:scale(.97); }
+  .choice .icon{ font-size:clamp(56px, 10vw, 110px); line-height:1; }
+  .choice .label{ font-size:clamp(24px, 3.6vw, 40px); font-weight:700; }
+  .choice .hint{ font-size:clamp(13px, 1.6vw, 17px); color:var(--plum-soft); padding:0 14px; }
+  @media (orientation:portrait){
+    #choices{ flex-direction:column; align-items:center; }
+    .choice{ width:min(78vw, 420px); aspect-ratio:auto; padding:36px 0; flex:none; }
+  }
+  #statusBar{
+    position:fixed; left:0; right:0; bottom:max(12px, env(safe-area-inset-bottom));
+    display:flex; justify-content:center; gap:10px; flex-wrap:wrap; pointer-events:none;
+  }
+  #statusBar .pill{ pointer-events:auto; }
+
+  /* ---------- photo count ---------- */
+  #countChoices{ display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:18px; width:100%; max-width:860px; }
+  @media (orientation:portrait){ #countChoices{ grid-template-columns:repeat(2, minmax(0,1fr)); max-width:460px; } }
+  .countBtn{
+    background:#fff; border:2px solid rgba(184,137,74,.25); border-radius:22px; padding:22px 10px 18px;
+    box-shadow:0 10px 26px rgba(168,118,62,.14); display:flex; flex-direction:column; align-items:center; gap:12px;
+  }
+  .countBtn:active{ transform:scale(.97); }
+  .countBtn .mini{ display:flex; flex-direction:column; gap:4px; background:var(--blush); padding:6px; border-radius:6px; }
+  .countBtn .mini span{ width:46px; height:30px; background:var(--gold); opacity:.55; border-radius:3px; }
+  .countBtn .n{ font-size:26px; font-weight:700; }
+  .countBtn .t{ font-size:13px; color:var(--plum-soft); margin-top:-8px; }
+
+  /* ---------- camera ---------- */
+  #cameraScreen{ padding:0; background:#1d1410; }
+  #camWrap{ position:absolute; inset:0; overflow:hidden; }
+  #cam{ width:100%; height:100%; object-fit:cover; background:#1d1410; }
+  #cam.mirror{ transform:scaleX(-1); }
+  /* frame guide = the 4:3 area that ends up in the strip */
+  #frameGuide{
+    position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    border:3px dashed rgba(255,255,255,.55); border-radius:14px; pointer-events:none; display:none;
+  }
+  #frameGuide.show{ display:block; }
+  #countdown{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none;
+    font-size:clamp(120px, 26vw, 280px); font-weight:700; color:#fff; text-shadow:0 8px 40px rgba(0,0,0,.45);
+  }
+  #countdown.pop{ animation:countPop .9s ease-out; }
+  @keyframes countPop{ 0%{ transform:scale(1.6); opacity:0; } 25%{ opacity:1; } 100%{ transform:scale(.9); opacity:.9; } }
+  #flash{ position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; }
+  #flash.go{ animation:flash .45s ease-out; }
+  @keyframes flash{ 0%{opacity:1;} 100%{opacity:0;} }
+  #camTop{
+    position:absolute; top:max(16px, env(safe-area-inset-top)); left:0; right:0; display:flex; justify-content:center; pointer-events:none;
+  }
+  #camMsg{ background:rgba(0,0,0,.45); color:#fff; padding:10px 20px; border-radius:999px; font-size:clamp(15px,2vw,20px); font-weight:600; }
+  #camMsg:empty{ display:none; }
+  #shotDots{ position:absolute; bottom:max(28px, env(safe-area-inset-bottom)); left:0; right:0; display:flex; justify-content:center; gap:12px; }
+  #shotDots .thumb{ width:84px; height:63px; border-radius:8px; border:3px solid #fff; background:rgba(255,255,255,.18); overflow:hidden; box-shadow:0 4px 14px rgba(0,0,0,.35); }
+  #shotDots .thumb img{ width:100%; height:100%; object-fit:cover; display:block; }
+  #recBar{ position:absolute; bottom:max(28px, env(safe-area-inset-bottom)); left:0; right:0; display:none; flex-direction:column; align-items:center; gap:14px; }
+  #recBar.show{ display:flex; }
+  #recTime{ display:flex; align-items:center; gap:10px; background:rgba(0,0,0,.5); color:#fff; padding:10px 20px; border-radius:999px; font-size:22px; font-weight:700; font-variant-numeric:tabular-nums; }
+  #recTime .dot{ width:14px; height:14px; border-radius:50%; background:#e53935; animation:blink 1s infinite; }
+  @keyframes blink{ 50%{ opacity:.25; } }
+  #recProgress{ width:min(70vw, 560px); height:8px; background:rgba(255,255,255,.25); border-radius:99px; overflow:hidden; }
+  #recProgress div{ height:100%; width:0; background:var(--gold); }
+  #stopBtn{ background:#e53935; color:#fff; border:none; font-size:20px; padding:16px 44px; border-radius:999px; font-weight:700; box-shadow:0 8px 22px rgba(0,0,0,.35); }
+  #startRecBtn{ position:absolute; bottom:max(34px, env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); display:none; }
+  #startRecBtn.show{ display:block; }
+  #cameraError{
+    position:absolute; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; gap:14px;
+    background:var(--ivory); color:var(--plum); padding:32px; text-align:center;
+  }
+  #cameraError.show{ display:flex; }
+  #cameraScreen .backBtn{ background:rgba(255,255,255,.9); }
+
+  /* ---------- review ---------- */
+  #reviewScreen{ flex-direction:row; gap:clamp(20px, 4vw, 56px); }
+  @media (orientation:portrait){ #reviewScreen{ flex-direction:column; } }
+  #stripPreviewWrap{ height:min(86vh, 900px); display:flex; align-items:center; }
+  #stripPreview{ max-height:100%; max-width:42vw; border-radius:6px; box-shadow:0 18px 40px rgba(90,61,34,.25); background:#fff; }
+  @media (orientation:portrait){ #stripPreviewWrap{ height:58vh; } #stripPreview{ max-width:80vw; } }
+  .reviewSide{ display:flex; flex-direction:column; align-items:center; gap:14px; max-width:380px; }
+  .reviewSide .btn{ width:100%; }
+
+  #videoReviewScreen video{
+    width:min(78vw, 900px); max-height:62vh; border-radius:18px; background:#000; box-shadow:0 16px 40px rgba(90,61,34,.25);
+  }
+  .rowBtns{ display:flex; gap:16px; margin-top:22px; flex-wrap:wrap; justify-content:center; }
+
+  /* ---------- name ---------- */
+  #nameInput{
+    width:min(86vw, 520px); font-size:22px; padding:16px 20px; border-radius:16px; text-align:center;
+    border:2px solid rgba(184,137,74,.35); background:#fff; color:var(--plum); outline:none; font-family:inherit;
+  }
+  #nameInput:focus{ border-color:var(--rose); }
+  .tips{ margin:22px 0 0; padding:0; list-style:none; color:var(--plum-soft); font-size:15px; line-height:1.9; }
+
+  /* ---------- busy / done ---------- */
+  #busyPreview{ max-height:46vh; max-width:60vw; border:8px solid #fff; border-radius:6px; box-shadow:0 12px 30px rgba(90,61,34,.2); margin-bottom:22px; display:none; }
+  .bigEmoji{ font-size:clamp(70px, 12vw, 120px); line-height:1; margin-bottom:10px; }
+  #doneCountdown{ margin-top:18px; color:var(--plum-soft); font-size:14px; }
+
+  /* ---------- hidden settings ---------- */
+  #settings{
+    position:fixed; inset:0; z-index:300; background:rgba(58,40,24,.55); display:none; align-items:center; justify-content:center; padding:20px;
+  }
+  #settings.active{ display:flex; }
+  #settingsBox{ background:#fff; border-radius:20px; padding:24px; width:min(92vw, 520px); max-height:90vh; overflow:auto; text-align:left; }
+  #settingsBox h3{ margin:0 0 4px; font-size:20px; }
+  #settingsBox .muted{ font-size:13px; color:var(--plum-soft); margin:0 0 16px; }
+  #settingsBox .group{ border-top:1px solid var(--line); padding:14px 0; display:flex; flex-direction:column; gap:10px; }
+  #settingsBox .group .row{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  #settingsInfo{ font-size:13px; color:var(--plum-soft); white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<div class="hearts" aria-hidden="true"></div>
+
+<!-- HOME -->
+<section class="screen active" id="homeScreen">
+  <h1 id="homeTitle">Photobooth</h1>
+  <p id="homeSub">Pilih satu · Choose one</p>
+  <div id="choices">
+    <button class="choice" id="choosePhoto">
+      <span class="icon">📷</span>
+      <span class="label">Photo</span>
+      <span class="hint">Ambil gambar &amp; print · Take photos &amp; print</span>
+    </button>
+    <button class="choice" id="chooseVideo">
+      <span class="icon">🎥</span>
+      <span class="label">Video</span>
+      <span class="hint">Rakam ucapan · Record a message</span>
+    </button>
+  </div>
+  <div id="statusBar">
+    <span class="pill" id="printerPill"><span class="dot"></span><span class="txt">Printer</span></span>
+    <span class="pill" id="uploadPill"><span class="dot"></span><span class="txt">…</span></span>
+  </div>
+</section>
+
+<!-- PHOTO: how many? -->
+<section class="screen" id="countScreen">
+  <button class="btn ghost backBtn" data-home>← Kembali</button>
+  <h2>Berapa keping gambar?</h2>
+  <p class="sub">How many photos on your strip?</p>
+  <div id="countChoices"></div>
+</section>
+
+<!-- CAMERA (shared by photo + video) -->
+<section class="screen" id="cameraScreen">
+  <div id="camWrap">
+    <video id="cam" autoplay playsinline muted></video>
+    <div id="frameGuide"></div>
+    <div id="flash"></div>
+    <div id="countdown"></div>
+    <div id="camTop"><div id="camMsg"></div></div>
+    <div id="shotDots"></div>
+    <button class="btn primary big" id="startRecBtn">🔴 Mula rakam · Start</button>
+    <div id="recBar">
+      <div id="recTime"><span class="dot"></span><span id="recTimeTxt">0:00</span></div>
+      <div id="recProgress"><div></div></div>
+      <button id="stopBtn">■ Stop</button>
+    </div>
+    <div id="cameraError">
+      <div class="bigEmoji">📷</div>
+      <h2>Kamera tak dapat dibuka</h2>
+      <p class="sub" id="cameraErrorMsg"></p>
+      <button class="btn primary" data-home>Kembali</button>
+    </div>
+  </div>
+  <button class="btn ghost backBtn" id="camBackBtn">← Kembali</button>
+</section>
+
+<!-- PHOTO REVIEW -->
+<section class="screen" id="reviewScreen">
+  <div id="stripPreviewWrap"><img id="stripPreview" alt="Photo strip preview" /></div>
+  <div class="reviewSide">
+    <h2>Cantik! 😍</h2>
+    <p class="sub">Looking good! Print it?</p>
+    <button class="btn primary big" id="printBtn">🖨️ Print</button>
+    <button class="btn ghost" id="retakeBtn">↺ Ambil semula · Retake</button>
+    <button class="btn link" data-cancel-photo>Batal · Cancel</button>
+  </div>
+</section>
+
+<!-- VIDEO: name -->
+<section class="screen" id="nameScreen">
+  <button class="btn ghost backBtn" data-home>← Kembali</button>
+  <div class="bigEmoji">🎥</div>
+  <h2>Siapa nama anda?</h2>
+  <p class="sub">Your name (optional) — so the couple knows who it's from</p>
+  <input id="nameInput" maxlength="60" placeholder="cth. Aunty Siti &amp; family" autocomplete="off" />
+  <div class="rowBtns">
+    <button class="btn primary big" id="nameNextBtn">Seterusnya · Next →</button>
+  </div>
+  <ul class="tips">
+    <li>⏱️ Maksimum <b id="maxSecTxt">30</b> saat · up to <b id="maxSecTxt2">30</b> seconds</li>
+    <li>🗣️ Cakap dekat dengan tablet · Speak close to the tablet</li>
+  </ul>
+</section>
+
+<!-- VIDEO REVIEW -->
+<section class="screen" id="videoReviewScreen">
+  <h2>Tonton semula · Watch it back</h2>
+  <p class="sub" style="margin-bottom:16px">Happy with your message?</p>
+  <video id="reviewVideo" playsinline controls></video>
+  <div class="rowBtns">
+    <button class="btn ghost" id="videoRetakeBtn">↺ Rakam semula · Retake</button>
+    <button class="btn primary big" id="videoSaveBtn">💌 Hantar · Save</button>
+  </div>
+  <button class="btn link" data-cancel-video style="margin-top:10px">Batal · Cancel</button>
+</section>
+
+<!-- BUSY (printing) -->
+<section class="screen" id="busyScreen">
+  <img id="busyPreview" alt="" />
+  <div class="spinner" id="busySpinner"></div>
+  <h2 id="busyTitle">Sedang print…</h2>
+  <p class="sub" id="busySub"></p>
+  <div id="busyError"></div>
+  <div class="rowBtns" id="busyBtns"></div>
+</section>
+
+<!-- DONE -->
+<section class="screen" id="doneScreen">
+  <div class="bigEmoji" id="doneEmoji">🤍</div>
+  <h2 id="doneTitle">Terima kasih!</h2>
+  <p class="sub" id="doneSub">Thank you!</p>
+  <button class="btn primary big" data-home>Selesai · Done</button>
+  <div id="doneCountdown"></div>
+</section>
+
+<!-- HIDDEN SETTINGS (long-press the title on the home screen) -->
+<div id="settings">
+  <div id="settingsBox">
+    <h3>⚙️ Booth settings</h3>
+    <p class="muted">Untuk tuan rumah sahaja · For the host only.</p>
+    <div class="group">
+      <b>Printer</b>
+      <div class="row">
+        <span class="pill" id="settingsPrinterPill"><span class="dot"></span><span class="txt"></span></span>
+      </div>
+      <div class="row">
+        <button class="btn primary" id="connectPrinterBtn">Connect Printer</button>
+        <button class="btn ghost" id="testPrintBtn">Test print</button>
+      </div>
+    </div>
+    <div class="group">
+      <b>Uploads</b>
+      <div id="settingsInfo"></div>
+      <div class="row">
+        <button class="btn ghost" id="uploadNowBtn">Upload now</button>
+      </div>
+    </div>
+    <div class="group">
+      <div class="row">
+        <button class="btn ghost" id="fullscreenBtn">Full screen</button>
+        <button class="btn ghost" id="reloadBtn">Reload page</button>
+        <button class="btn primary" id="closeSettingsBtn" style="margin-left:auto">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="assets/printer.js"></script>
+<script src="assets/upload-queue.js"></script>
+<script src="assets/strip.js"></script>
+<script src="assets/booth.js"></script>
+</body>
+</html>

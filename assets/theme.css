@@ -1,0 +1,81 @@
+/* Shared cream & gold wedding theme (matches the disposable-camera app). */
+:root{
+  --rose:#a8763e;
+  --rose-dark:#8a5a28;
+  --blush:#f1e3cc;
+  --blush-soft:#fbf5ec;
+  --ivory:#fdf9f2;
+  --gold:#b8894a;
+  --plum:#5a3d22;
+  --plum-soft:#8c6a48;
+  --line:rgba(90,61,34,.12);
+  --danger:#d9534f;
+  --ok:#4caf7d;
+  --warn:#e0a030;
+  color-scheme: light;
+}
+*{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html,body{
+  margin:0; padding:0; height:100%; width:100%;
+  background:linear-gradient(180deg, var(--blush-soft) 0%, var(--ivory) 100%);
+  color:var(--plum);
+  font-family:"Poppins", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+button, input, select{ font-family:inherit; }
+button{ cursor:pointer; }
+
+.btn{
+  border-radius:999px; border:1px solid rgba(90,61,34,.2); background:#fff; color:var(--plum);
+  padding:12px 24px; font-size:16px; font-weight:600; transition:transform .1s;
+}
+.btn:active{ transform:scale(.97); }
+.btn:disabled{ opacity:.45; pointer-events:none; }
+.btn.primary{
+  background:linear-gradient(135deg,#c99a5b,#a8763e); color:#fff; border:none;
+  box-shadow:0 8px 20px rgba(168,118,62,.32);
+}
+.btn.big{ font-size:clamp(18px, 2.4vw, 24px); padding:18px 40px; }
+.btn.ghost{ background:rgba(255,255,255,.85); }
+.btn.link{ background:none; border:none; color:var(--plum-soft); text-decoration:underline; font-weight:500; }
+.btn.danger{ background:var(--danger); border:none; color:#fff; }
+
+.pill{
+  display:inline-flex; align-items:center; gap:8px; font-size:13px; color:var(--plum-soft);
+  background:rgba(255,255,255,.8); padding:7px 14px; border-radius:999px; border:1px solid var(--line);
+}
+.pill .dot{ width:9px; height:9px; border-radius:50%; background:var(--danger); flex-shrink:0; }
+.pill.ok .dot{ background:var(--ok); }
+.pill.warn .dot{ background:var(--warn); }
+
+.spinner{
+  width:60px; height:60px; border-radius:50%;
+  border:6px solid rgba(90,61,34,.15); border-top-color:var(--rose);
+  animation:spin .9s linear infinite; margin-bottom:22px;
+}
+@keyframes spin{ to{ transform:rotate(360deg); } }
+
+.error-box{
+  background:rgba(201,74,58,.12); border:1px solid var(--danger); color:#8f2f2c;
+  padding:12px 16px; border-radius:12px; max-width:440px; font-size:14px; margin:0 auto 14px;
+}
+
+.toast{
+  position:fixed; left:50%; bottom:28px; transform:translateX(-50%);
+  background:#5a3d22; color:#fff; padding:12px 20px; border-radius:12px;
+  font-size:14px; opacity:0; transition:opacity .25s; pointer-events:none; z-index:500;
+  max-width:min(90vw,460px); text-align:center;
+}
+.toast.show{ opacity:.96; }
+
+/* soft floating hearts in the background */
+.hearts{ position:fixed; inset:0; pointer-events:none; overflow:hidden; z-index:0; }
+.hearts span{
+  position:absolute; bottom:-40px; color:var(--gold); opacity:0;
+  animation:floatUp linear infinite;
+}
+@keyframes floatUp{
+  0%{ transform:translateY(0) rotate(0); opacity:0; }
+  10%{ opacity:.35; }
+  90%{ opacity:.25; }
+  100%{ transform:translateY(-110vh) rotate(25deg); opacity:0; }
+}

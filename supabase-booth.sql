@@ -1,0 +1,127 @@
+-- ============================================================
+-- Photobooth & Video Guestbook — Supabase setup
+--
+-- Run ONCE in your EXISTING Supabase project (the same one the
+-- disposable-camera app uses):
+--   Supabase Dashboard -> SQL Editor -> New query -> paste -> Run
+--
+-- Safe to run again: everything uses "if not exists" / "drop ... if
+-- exists", so re-running just re-applies the same settings.
+--
+-- What it adds (nothing existing is changed):
+--   * storage bucket  "booth-media"   (private)
+--       photos/...  -> photo strips (JPEG)
+--       videos/...  -> video messages (MP4 or WebM)
+--   * table public.booth_photos
+--   * table public.booth_videos
+--
+-- Who can do what:
+--   * The booth tablet (anonymous, not signed in) can only UPLOAD.
+--     It can never list, view, download or delete anything.
+--   * The admin (signed in on admin.html with your existing admin
+--     account) can view, download and delete everything.
+-- ============================================================
+
+
+-- 1. Storage bucket ---------------------------------------------
+-- 60 MB per-file cap: a 30-second 720p video is ~6-10 MB, so this is
+-- plenty of headroom while still stopping anything absurd. Note the
+-- Supabase FREE plan has its own 50 MB per-file limit regardless.
+insert into storage.buckets (id, name, public, file_size_limit)
+values ('booth-media', 'booth-media', false, 62914560)
+on conflict (id) do nothing;
+
+
+-- 2. Tables -----------------------------------------------------
+-- The booth generates each row's id itself (same id as the queued item
+-- on the tablet), so if an upload is retried after a dropped
+-- connection the second insert hits the primary key instead of
+-- creating a duplicate row.
+
+create table if not exists public.booth_photos (
+  id uuid primary key,
+  storage_path text not null,
+  photo_count smallint not null default 1,
+  captured_at timestamptz not null default now(),  -- when the guest took it (tablet clock)
+  created_at timestamptz not null default now()    -- when it reached Supabase
+);
+create index if not exists booth_photos_created_at_idx on public.booth_photos (created_at desc);
+
+create table if not exists public.booth_videos (
+  id uuid primary key,
+  storage_path text not null,
+  guest_name text,
+  duration_seconds real,
+  mime_type text,
+  size_bytes bigint,
+  captured_at timestamptz not null default now(),
+  created_at timestamptz not null default now()
+);
+create index if not exists booth_videos_created_at_idx on public.booth_videos (created_at desc);
+
+alter table public.booth_photos enable row level security;
+alter table public.booth_videos enable row level security;
+
+
+-- 3. Table policies ---------------------------------------------
+-- Booth (anon): insert only.
+drop policy if exists "booth can insert photos" on public.booth_photos;
+create policy "booth can insert photos"
+  on public.booth_photos for insert to anon
+  with check (true);
+
+drop policy if exists "booth can insert videos" on public.booth_videos;
+create policy "booth can insert videos"
+  on public.booth_videos for insert to anon
+  with check (true);
+
+-- Admin (signed in): read + delete.
+drop policy if exists "admin can read booth photos" on public.booth_photos;
+create policy "admin can read booth photos"
+  on public.booth_photos for select to authenticated
+  using (true);
+
+drop policy if exists "admin can delete booth photos" on public.booth_photos;
+create policy "admin can delete booth photos"
+  on public.booth_photos for delete to authenticated
+  using (true);
+
+drop policy if exists "admin can read booth videos" on public.booth_videos;
+create policy "admin can read booth videos"
+  on public.booth_videos for select to authenticated
+  using (true);
+
+drop policy if exists "admin can delete booth videos" on public.booth_videos;
+create policy "admin can delete booth videos"
+  on public.booth_videos for delete to authenticated
+  using (true);
+
+
+-- 4. Storage policies (bucket "booth-media") --------------------
+-- Booth (anon): upload new files only — no overwrite, no delete.
+drop policy if exists "booth can upload media" on storage.objects;
+create policy "booth can upload media"
+  on storage.objects for insert to anon
+  with check (bucket_id = 'booth-media');
+
+-- Supabase Storage's upload does an INSERT ... RETURNING, and Postgres
+-- requires the new row to also pass a SELECT policy or the upload fails
+-- with "new row violates row-level security policy". Same trick as the
+-- disposable-camera app: anon can "see" a file only for 30 seconds after
+-- it was created, which is enough for the upload to complete but useless
+-- for browsing the bucket.
+drop policy if exists "booth can view just-uploaded media" on storage.objects;
+create policy "booth can view just-uploaded media"
+  on storage.objects for select to anon
+  using (bucket_id = 'booth-media' and created_at > now() - interval '30 seconds');
+
+-- Admin: view/download + delete.
+drop policy if exists "admin can read booth media" on storage.objects;
+create policy "admin can read booth media"
+  on storage.objects for select to authenticated
+  using (bucket_id = 'booth-media');
+
+drop policy if exists "admin can delete booth media" on storage.objects;
+create policy "admin can delete booth media"
+  on storage.objects for delete to authenticated
+  using (bucket_id = 'booth-media');
