@@ -19,7 +19,6 @@ that app changes; this repo only adds two new tables and one new storage bucket.
 |---|---|
 | `index.html` | The booth, full-screen on the tablet |
 | `admin.html` | You: view, play, download and delete photo strips & videos |
-| `photo.html` | Guests: opens from the QR code, shows their strip with Download / Save to Photos |
 | `settings.html` | You: language, photo strip design, video length, printer options (admin → ⚙️ Settings) |
 
 ## How saving works (save on the tablet first, then upload)
@@ -43,11 +42,11 @@ A photo is saved **before** printing, so a printer jam never loses a photo.
 ### QR download
 After a guest taps **Print**, a QR code appears next to the printing message
 and stays on the thank-you screen (30 s by default). It also appears when the
-printer isn't connected, so guests can always get their strip. Scanning it opens
-`photo.html`, which shows the strip with **Download** and, on phones that
-support it, **Save to Photos**. If the strip is still uploading, the page waits
-and updates by itself. Photos upload before videos, so this is usually just a
-few seconds.
+printer isn't connected, so guests can always get their strip. Scanning it
+**opens the photo strip image directly** in the phone's browser; the guest
+presses and holds it to save it. The QR is shown once the strip has finished
+uploading (usually a few seconds; photos upload before videos). Until then the
+box says "Preparing QR code…", or "Waiting for internet…" if the Wi‑Fi is down.
 
 Strips for QR download live in the **public** `booth-share` bucket. Every file
 name contains a random 36-character id, so a link can't be guessed and the bucket
@@ -144,7 +143,6 @@ Once you save on the Settings page, those saved values win.
 ```
 index.html             booth (home, photobooth, video guestbook)
 admin.html             admin gallery
-photo.html             guest download page (QR code)
 supabase-booth.sql     run once in Supabase
 manifest.json          full-screen "Add to Home screen"
 assets/config.js       Supabase keys + settings

@@ -146,7 +146,7 @@
     clearReviewVideo();
     shots = [];
     recorded = null;
-    setQr(null);
+    setQr(null, null);
     show("homeScreen");
     if (pendingSettings) { applySettings(pendingSettings); pendingSettings = null; }
   }
@@ -350,7 +350,7 @@
         id, kind: "photo", blob, mime: "image/jpeg", path, bucket, table: "booth_photos",
         row: { id, storage_path: path, bucket, photo_count: shots.length, captured_at: now.toISOString() },
       });
-      setQr(S.photo_qr ? downloadUrl(path) : null);
+      setQr(S.photo_qr ? path : null, id);
 
       // 2) Print.
       lastStrip = Strip.compose(shots, { ...opts, width: S.print_width_dots, forPrint: true });
@@ -401,21 +401,42 @@
   // ---------------------------------------------------------------
   // QR download
   // ---------------------------------------------------------------
-  let qrUrl = null;
-  function downloadUrl(path) {
-    return new URL("photo.html?p=" + encodeURIComponent(path), location.href).href;
+  // The QR code points straight at the image file in the public share
+  // bucket, so scanning it simply opens the photo. That link only works
+  // once the upload has finished, so the QR is drawn only then; until
+  // then the box shows "Preparing QR code…".
+  let qrUrl = null;   // set while a QR is wanted (pending or shown)
+  let qrId = null;    // queue item the QR is waiting for
+  let qrReady = false;
+  function publicUrl(path) {
+    return `${cfg.SUPABASE_URL.replace(/\/+$/, "")}/storage/v1/object/public/${SHARE_BUCKET}/${path}`;
   }
-  function setQr(url) {
-    qrUrl = url;
-    document.querySelectorAll(".qrBox").forEach((b) => { b.hidden = true; });
-    if (!url || typeof window.qrcode !== "function") { qrUrl = null; return; }
+  async function setQr(path, id) {
+    qrUrl = path && typeof window.qrcode === "function" ? publicUrl(path) : null;
+    qrId = qrUrl ? id : null;
+    qrReady = false;
+    document.querySelectorAll(".qrBox").forEach((b) => { b.hidden = true; b.classList.add("waiting"); });
+    if (!qrUrl) return;
+    $("busyScreen").querySelector(".qrBox").hidden = false;
+    renderQrWait();
+    // it may already be uploaded by the time we get here
+    if (!(await Queue.isQueued(id)) && qrId === id) drawQr();
+  }
+  function drawQr() {
+    if (!qrUrl || qrReady) return;
     const qr = window.qrcode(0, "M"); // auto size, medium error correction
-    qr.addData(url);
+    qr.addData(qrUrl);
     qr.make();
     const src = qr.createDataURL(8, 2);
     document.querySelectorAll(".qrImg").forEach((img) => { img.src = src; });
-    $("busyScreen").querySelector(".qrBox").hidden = false;
+    document.querySelectorAll(".qrBox").forEach((b) => b.classList.remove("waiting"));
+    qrReady = true;
   }
+  function renderQrWait() {
+    const offline = queueState && (!queueState.online || (queueState.pending && queueState.lastError));
+    document.querySelectorAll(".qrWaitTxt").forEach((el) => { el.textContent = t(offline ? "qr.offline" : "qr.wait"); });
+  }
+  Queue.onUploaded((id) => { if (id === qrId) drawQr(); });
 
   function setBusy({ title, sub, spinner, error, buttons }) {
     $("busyTitle").textContent = title || "";
@@ -665,6 +686,7 @@
   Queue.onChange((q) => {
     queueState = q;
     pendingCount = q.pending;
+    if (qrUrl && !qrReady) renderQrWait();
     renderPills();
     $("settingsInfo").textContent =
       `Waiting on this tablet: ${q.pending} (${q.photos} photo strips, ${q.videos} videos)\n` +

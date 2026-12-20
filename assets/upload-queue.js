@@ -64,6 +64,7 @@
   let running = false;
   let lastError = null;
   const listeners = new Set();
+  const uploadedListeners = new Set();
 
   async function emit() {
     let items = [];
@@ -116,6 +117,7 @@
           await uploadOne(item);
           await remove(item.id);
           lastError = null;
+          uploadedListeners.forEach((fn) => { try { fn(item.id, item); } catch (e) { /* ignore */ } });
         } catch (e) {
           console.warn("Upload failed, will retry", item.id, e);
           lastError = e.message || String(e);
@@ -154,6 +156,12 @@
     },
 
     onChange(fn) { listeners.add(fn); emit(); },
+    // called with (id, item) each time an item is fully uploaded
+    onUploaded(fn) { uploadedListeners.add(fn); },
+    // true while the item is still waiting on this tablet
+    async isQueued(id) {
+      try { return !!(await tx("readonly", (st) => reqToPromise(st.get(id)))); } catch (e) { return false; }
+    },
     flush: processQueue,
   };
 })();

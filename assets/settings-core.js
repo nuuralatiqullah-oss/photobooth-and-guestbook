@@ -120,6 +120,8 @@
     "print.err.s":     { ms: "Jangan risau — gambar anda dah disimpan.", en: "Don't worry — your photo is saved." },
     "print.noprinter": { ms: "Printer belum disambung. Minta tuan rumah sambungkan printer.", en: "The printer isn't connected. Please ask the host." },
     "try.again":       { ms: "Cuba lagi", en: "Try again" },
+    "qr.wait":         { ms: "Menyediakan kod QR…", en: "Preparing QR code…" },
+    "qr.offline":      { ms: "Menunggu internet…", en: "Waiting for internet…" },
     "qr.scan":         { ms: "Imbas untuk muat turun", en: "Scan to download" },
     "qr.sub":          { ms: "Simpan strip anda dalam telefon 📱", en: "Save your strip to your phone 📱", both: "Save your strip to your phone 📱" },
     "print.err.qr":    { ms: "Jangan risau — imbas kod QR untuk muat turun gambar anda.", en: "Don't worry — scan the QR code to download your photo." },

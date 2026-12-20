@@ -145,6 +145,10 @@
   }
   .qrBox[hidden]{ display:none; }
   .qrImg{ width:clamp(170px, 24vw, 280px); height:auto; image-rendering:pixelated; display:block; margin:0 auto 10px; }
+  .qrWait{ width:clamp(170px, 24vw, 280px); aspect-ratio:1; margin:0 auto 10px; display:none; flex-direction:column; align-items:center; justify-content:center; gap:4px; color:var(--plum-soft); font-size:14px; }
+  .qrWait .spinner{ width:44px; height:44px; border-width:5px; margin-bottom:10px; }
+  .qrBox.waiting .qrWait{ display:flex; }
+  .qrBox.waiting .qrImg{ display:none; }
   .qrTitle{ font-size:clamp(17px, 2.2vw, 22px); font-weight:700; }
   .qrSub{ font-size:13.5px; color:var(--plum-soft); margin-top:4px; }
   @media (orientation:portrait){ .qrImg{ width:min(46vw, 240px); } #busyPreview{ max-height:28vh; } }
@@ -269,6 +273,7 @@
       <div class="rowBtns" id="busyBtns"></div>
     </div>
     <div class="qrBox" hidden>
+      <div class="qrWait"><div class="spinner"></div><div class="qrWaitTxt"></div></div>
       <img class="qrImg" alt="QR code" />
       <div class="qrTitle" data-i18n="qr.scan" data-pre="📲 "></div>
       <div class="qrSub" data-i18n="qr.sub"></div>
@@ -287,6 +292,7 @@
       <div id="doneCountdown"></div>
     </div>
     <div class="qrBox" hidden>
+      <div class="qrWait"><div class="spinner"></div><div class="qrWaitTxt"></div></div>
       <img class="qrImg" alt="QR code" />
       <div class="qrTitle" data-i18n="qr.scan" data-pre="📲 "></div>
       <div class="qrSub" data-i18n="qr.sub"></div>
